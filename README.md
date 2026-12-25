@@ -1,7 +1,7 @@
 # CodeDNA
 Undergraduate ML semester project: Python code health analysis and refactoring recommendations.
 
-The Python library analyzes a single module and reports located findings and a static health score. The API currently exposes a health endpoint and the frontend is a status shell. The offline Long Method experiment uses the verified published table.
+The static analysis engine, FastAPI backend (`GET /api/health`, `POST /api/analyze`, `POST /api/compare`, `GET /api/evaluation`), offline Long Method training artifacts (`ml/artifacts/`), and React frontend (Analyzer, Compare, Model Lab) are implemented. Live ML source predictions remain explicitly disabled (`live_validated: false`, `live_predictions_available: false`) pending extraction parity verification.
 
 ## Installation
 From the project root, using Python 3.11–3.14 (3.12/3.13 preferred for dependency compatibility) and Node 22.12+:
@@ -18,12 +18,11 @@ If `venv`/`ensurepip` is missing, install your distribution's Python venv/pip pa
 Run in separate terminals from the project root:
 
 ```bash
-source .venv/bin/activate
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+.venv-phase4/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 ```bash
-npm --prefix frontend run dev -- --host 127.0.0.1
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 ```
 
 Open the Vite URL printed in the terminal (normally http://127.0.0.1:5173). API docs: http://127.0.0.1:8000/docs. `/api` is proxied during development; production hosting is outside this scaffold.
@@ -41,9 +40,8 @@ See [the static rule and scoring policy](docs/ARCHITECTURE.md#static-analysis-en
 
 ## Checks
 ```bash
-source .venv/bin/activate
-python -m pytest
-python -m ruff check backend
+.venv-phase4/bin/python -m pytest backend/tests ml/tests -v
+.venv-phase4/bin/python -m ruff check backend
 npm --prefix frontend run build
 ```
 
