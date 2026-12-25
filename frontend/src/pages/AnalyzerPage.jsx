@@ -1,21 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  FlaskConical,
-  Loader2,
-  Play,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { analyzeCode } from '../api/client.js';
+import AnimatedButton from '../components/AnimatedButton.jsx';
 import CodeEditor from '../components/CodeEditor.jsx';
-import HealthGauge from '../components/HealthGauge.jsx';
+import MetricDisplay from '../components/MetricDisplay.jsx';
 import NoticeBanner from '../components/NoticeBanner.jsx';
+import ScoreBar from '../components/ScoreBar.jsx';
 import SeverityBadge from '../components/SeverityBadge.jsx';
-import StatCard from '../components/StatCard.jsx';
+import TechnicalTable from '../components/TechnicalTable.jsx';
 import { STATIC_EXAMPLES } from '../data/examples.js';
+import { animateChildren } from '../motion/anime.js';
 import { formatMetric, maxComplexity, readPythonFile } from '../utils/format.js';
 
 const DEFAULT_EXAMPLE = STATIC_EXAMPLES[0];
@@ -29,11 +23,21 @@ export default function AnalyzerPage({ onOpenModelLab }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [severityFilter, setSeverityFilter] = useState('all');
-  const [resultsTab, setResultsTab] = useState('findings');
+  const [inspectorTab, setInspectorTab] = useState('findings');
   const [highlightedLine, setHighlightedLine] = useState(null);
   const fileInputRef = useRef(null);
+  const resultsRef = useRef(null);
 
   const isStale = result !== null && lastSubmitted !== code;
+
+  useEffect(() => {
+    if (!result) return undefined;
+    return animateChildren(resultsRef.current, '[data-reveal-item]', {
+      distance: 8,
+      duration: 380,
+      staggerMs: 45,
+    });
+  }, [result]);
 
   const handleAnalyze = async (sourceOverride, filenameOverride) => {
     const targetCode = sourceOverride !== undefined ? sourceOverride : code;
@@ -52,6 +56,7 @@ export default function AnalyzerPage({ onOpenModelLab }) {
       setResult(data);
       setLastSubmitted(targetCode);
       setSeverityFilter('all');
+      if (data.status === 'invalid') setInspectorTab('findings');
     } catch (err) {
       setError(err.message || 'Analysis failed.');
     } finally {
@@ -108,17 +113,59 @@ export default function AnalyzerPage({ onOpenModelLab }) {
   }, [result, severityFilter]);
 
   const maxCc = useMemo(() => maxComplexity(result?.functions), [result]);
-  const modelStatus = result?.model_status;
   const liveUnavailable = result ? !result.live_predictions_available : true;
 
+  const metricItems = useMemo(() => {
+    if (!result) return [];
+    return [
+      { label: 'LOC', value: result.lines_of_code ?? '—', hint: 'Physical lines' },
+      { label: 'Functions', value: result.function_count ?? '—', hint: 'Includes nested and async' },
+      { label: 'Classes', value: result.class_count ?? '—' },
+      {
+        label: 'Max CC',
+        value: maxCc ?? '—',
+        tone: maxCc !== null && maxCc > 10 ? 'err' : 'default',
+        hint: 'Radon cyclomatic complexity (flag > 10)',
+      },
+      {
+        label: 'MI',
+        value:
+          result.maintainability_index !== null && result.maintainability_index !== undefined
+            ? formatMetric(result.maintainability_index, 1)
+            : '—',
+        hint: 'Radon Maintainability Index (informational)',
+      },
+      { label: 'Findings', value: result.findings ? result.findings.length : 0 },
+    ];
+  }, [result, maxCc]);
+
+  const uploadControl = (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".py,.py.txt,text/x-python"
+        onChange={handleFileUpload}
+        className="hidden"
+        aria-label="Upload Python file"
+      />
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
+      >
+        <Upload className="h-3 w-3" aria-hidden="true" />
+        Upload .py
+      </button>
+    </>
+  );
+
   return (
-    <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-ink-dim mr-1">
-            Examples
-          </span>
+    <div className="flex flex-1 flex-col">
+      {/* Compact monochrome toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-5 py-2 lg:px-8">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="mr-1.5 text-[11.5px] text-ink-dim">Samples</span>
           {STATIC_EXAMPLES.map((example) => {
             const active = activeExampleId === example.id && code === example.code;
             return (
@@ -127,42 +174,23 @@ export default function AnalyzerPage({ onOpenModelLab }) {
                 type="button"
                 onClick={() => handleLoadExample(example)}
                 title={example.summary}
-                className={`rounded-md border px-2.5 py-1.5 font-mono text-xs transition-colors cursor-pointer ${
+                className={`rounded-[2px] px-2.5 py-1 font-mono text-[11.5px] transition-colors cursor-pointer ${
                   active
-                    ? 'border-accent/60 bg-accent-dim text-accent'
-                    : 'border-border bg-surface-inset text-ink-muted hover:border-border-strong hover:text-ink'
+                    ? 'bg-elevated text-ink ring-1 ring-inset ring-border-strong'
+                    : 'text-ink-dim hover:bg-hover hover:text-ink-muted'
                 }`}
               >
                 {example.label}
               </button>
             );
           })}
-
-          <div className="hidden sm:block h-5 w-px bg-border mx-1" aria-hidden="true" />
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".py,.py.txt,text/x-python"
-            onChange={handleFileUpload}
-            className="hidden"
-            aria-label="Upload Python file"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:border-accent/60 hover:text-accent transition-colors cursor-pointer"
-          >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            Upload .py
-          </button>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-border-strong hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-[12px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
@@ -170,118 +198,110 @@ export default function AnalyzerPage({ onOpenModelLab }) {
           <button
             type="button"
             onClick={handleClear}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-critical/50 hover:text-critical transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-[12px] text-ink-muted hover:text-err transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </button>
-          <button
-            type="button"
-            onClick={() => handleAnalyze()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-canvas hover:brightness-110 active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
-          >
+          <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <AnimatedButton size="sm" onClick={() => handleAnalyze()} disabled={loading}>
             {loading ? (
-              <>
+              <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 Analyzing…
-              </>
+              </span>
             ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                Analyze Code
-              </>
+              'Analyze'
             )}
-          </button>
+          </AnimatedButton>
         </div>
       </div>
 
       {error && (
-        <NoticeBanner variant="critical" title="Request error">
+        <NoticeBanner variant="critical" title="Request error" className="border-b border-border">
           {error}
         </NoticeBanner>
       )}
 
-      {/* Main split workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-        {/* Left: Source editor */}
-        <section className="lg:col-span-6 space-y-3" aria-label="Python source input">
+      {/* Editor-dominant split workspace */}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:divide-x divide-border">
+        <section
+          aria-label="Python source input"
+          className="flex flex-col border-b border-border lg:border-b-0"
+        >
           <CodeEditor
             id="analyzer-code-input"
-            label="Source Input"
+            label="Source"
             value={code}
             onChange={(next) => setCode(next)}
             onSubmitShortcut={() => handleAnalyze()}
             findings={isStale ? [] : result?.findings || []}
             highlightedLine={highlightedLine}
             filename={filename}
-            heightClass="h-[460px] lg:h-[580px]"
+            headerActions={uploadControl}
+            heightClass="h-[420px] lg:h-[calc(100vh-202px)] lg:min-h-[500px]"
           />
-
-          <p className="text-[11px] text-ink-dim leading-relaxed">
-            Source code is analyzed purely as text via AST, Radon, and isolated Ruff. Submitted
-            Python is never executed or imported.
-          </p>
         </section>
 
-        {/* Right: Results */}
-        <section className="lg:col-span-6 space-y-4" aria-label="Analysis results">
+        <section
+          ref={resultsRef}
+          aria-label="Analysis results"
+          className="flex flex-col bg-surface/50 lg:h-[calc(100vh-132px)] lg:min-h-[570px] lg:overflow-y-auto"
+        >
           {isStale && (
-            <NoticeBanner variant="warning" title="Source modified since last run">
-              Results below reflect the previous snapshot. Click Analyze Code to refresh.
+            <NoticeBanner variant="warning" title="Source modified" className="border-b border-border">
+              Showing previous snapshot. Run Analyze to update.
             </NoticeBanner>
           )}
 
           {!result && !loading && (
-            <div className="flex min-h-[340px] flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface/60 p-8 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface-raised text-accent">
-                <Play className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h2 className="mt-4 text-sm font-semibold text-ink">Ready to analyze</h2>
-              <p className="mt-1.5 max-w-sm text-xs text-ink-muted leading-relaxed">
-                Paste Python code, upload a <span className="font-mono">.py</span> file, or select
-                an example above, then click <strong className="text-ink">Analyze Code</strong> to
-                run static checks and view findings.
+            <div className="flex flex-1 flex-col items-start justify-center px-8 py-16">
+              <p className="text-[14px] font-medium text-ink">Ready for inspection</p>
+              <p className="mt-1.5 max-w-sm text-[13px] text-ink-muted leading-relaxed">
+                Paste Python code, upload a <span className="font-mono text-ink">.py</span> file, or
+                choose a sample, then press <span className="font-mono text-[12px] text-ink">Ctrl/⌘ + Enter</span>{' '}
+                or click <span className="text-ink font-medium">Analyze</span>.
               </p>
-              <button
-                type="button"
-                onClick={() => handleAnalyze()}
-                disabled={!code.trim()}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-canvas hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
-              >
-                Run analysis on current code
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <p className="mt-4 text-[12px] text-ink-dim">
+                Text-only analysis via AST, Radon, and isolated Ruff. Submitted code is never run.
+              </p>
             </div>
           )}
 
           {loading && !result && (
-            <div className="flex min-h-[340px] flex-col items-center justify-center rounded-lg border border-border bg-surface p-8 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-accent" aria-hidden="true" />
-              <p className="mt-3 text-xs text-ink-muted">Running AST, Radon, and Ruff checks…</p>
+            <div className="flex flex-1 items-center justify-center gap-2.5 px-8 py-16 text-[13px] text-ink-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-ink" aria-hidden="true" />
+              <span>Running AST, Radon, and Ruff checks…</span>
             </div>
           )}
 
           {result && (
             <>
-              {/* Syntax error or partial failure banner */}
               {result.status === 'invalid' && (
-                <NoticeBanner variant="critical" title="Invalid Python syntax — score unavailable">
+                <NoticeBanner
+                  variant="critical"
+                  title="Syntax error"
+                  className="border-b border-border"
+                >
                   {result.findings?.[0] ? (
-                    <span className="font-mono">
-                      Line {result.findings[0].start_line}, Col {result.findings[0].start_column}:{' '}
+                    <span className="font-mono text-[12px]">
+                      L{result.findings[0].start_line}:{result.findings[0].start_column}{' '}
                       {result.findings[0].description}
                     </span>
                   ) : (
-                    'Python could not parse this module.'
+                    'Python could not compile this module.'
                   )}
                 </NoticeBanner>
               )}
 
               {result.status === 'partial' && (
-                <NoticeBanner variant="warning" title="Partial analysis — score unavailable">
-                  One or more tools failed:{' '}
-                  <span className="font-mono">
+                <NoticeBanner
+                  variant="warning"
+                  title="Partial analysis"
+                  className="border-b border-border"
+                >
+                  Score withheld:{' '}
+                  <span className="font-mono text-[12px]">
                     {Object.entries(result.tool_errors || {})
                       .map(([k, v]) => `${k}: ${v}`)
                       .join(' · ')}
@@ -289,274 +309,250 @@ export default function AnalyzerPage({ onOpenModelLab }) {
                 </NoticeBanner>
               )}
 
-              {/* Static vs ML distinction card */}
-              <div className="rounded-lg border border-border bg-surface p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <FlaskConical className="h-4 w-4 text-warning" aria-hidden="true" />
-                    <span className="text-xs font-semibold text-ink">
-                      ML Long Method Classification
-                    </span>
-                    <span className="rounded border border-warning/40 bg-warning-dim px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-warning">
-                      {liveUnavailable ? 'Live Unavailable' : 'Live Ready'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onOpenModelLab}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
-                  >
-                    Open Model Lab
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </button>
+              <div className={`flex flex-1 flex-col transition-opacity duration-200 ${isStale ? 'opacity-65' : 'opacity-100'}`}>
+                <div data-reveal-item>
+                  <ScoreBar
+                    score={result.health_score}
+                    severityCounts={result.severity_counts}
+                    scoreVersion={result.score_version}
+                    status={result.status}
+                  />
                 </div>
-                <p className="mt-2 text-xs text-ink-muted leading-relaxed">
+
+              <div data-reveal-item>
+                <MetricDisplay items={metricItems} />
+              </div>
+
+              <div
+                data-reveal-item
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-bg/60 px-5 py-2.5 text-[12px]"
+              >
+                <span className="text-ink-muted">
+                  <span
+                    className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle"
+                    aria-hidden="true"
+                  />
                   {liveUnavailable
-                    ? 'Offline ML evaluation is available in Model Lab, but live Long Method classification is not currently validated for submitted source code. No ML predictions or confidence scores are shown here.'
-                    : modelStatus?.reason}
-                </p>
-                {modelStatus && (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-ink-dim">
-                    <span>status: {modelStatus.status}</span>
-                    <span>live_validated: {String(Boolean(modelStatus.live_validated))}</span>
-                    <span>
-                      live_predictions_available: {String(Boolean(result.live_predictions_available))}
-                    </span>
+                    ? 'Live ML classification unvalidated — offline study in Model Lab'
+                    : result.model_status?.reason}
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenModelLab}
+                  className="inline-flex items-center gap-1 font-medium text-ink hover:underline cursor-pointer shrink-0"
+                >
+                  Model Lab
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Inspector tabs */}
+              <div
+                data-reveal-item
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4"
+              >
+                <div className="flex items-stretch gap-1" role="tablist" aria-label="Inspector sections">
+                  {[
+                    { id: 'findings', label: 'Findings', count: result.findings?.length || 0 },
+                    {
+                      id: 'recommendations',
+                      label: 'Recommendations',
+                      count: result.recommendations?.length || 0,
+                    },
+                    { id: 'functions', label: 'Functions', count: result.functions?.length || 0 },
+                  ].map((tab) => {
+                    const active = inspectorTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setInspectorTab(tab.id)}
+                        className={`relative px-2.5 py-2.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
+                          active ? 'text-ink' : 'text-ink-dim hover:text-ink-muted'
+                        }`}
+                      >
+                        {tab.label}
+                        <span className="ml-1.5 font-mono text-[11px] tabular-nums text-ink-dim">
+                          {tab.count}
+                        </span>
+                        {active && (
+                          <span className="absolute inset-x-0 bottom-0 h-px bg-ink" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {inspectorTab === 'findings' && (
+                  <div className="flex items-center gap-0.5 py-1.5" role="group" aria-label="Filter by severity">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'high', label: 'High' },
+                      { id: 'medium', label: 'Med' },
+                      { id: 'low', label: 'Low' },
+                    ].map((level) => (
+                      <button
+                        key={level.id}
+                        type="button"
+                        onClick={() => setSeverityFilter(level.id)}
+                        className={`rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          severityFilter === level.id
+                            ? 'bg-elevated text-ink ring-1 ring-inset ring-border-strong'
+                            : 'text-ink-dim hover:text-ink-muted'
+                        }`}
+                      >
+                        {level.label}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* Health Gauge */}
-              <HealthGauge
-                score={result.health_score}
-                severityCounts={result.severity_counts}
-                scoreVersion={result.score_version}
-                status={result.status}
-              />
-
-              {/* Metrics grid */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <StatCard label="Lines of Code" value={result.lines_of_code ?? '—'} sublabel="Physical lines" />
-                <StatCard
-                  label="Functions"
-                  value={result.function_count ?? '—'}
-                  sublabel="Includes nested & async"
-                />
-                <StatCard label="Classes" value={result.class_count ?? '—'} />
-                <StatCard
-                  label="Max Complexity"
-                  value={maxCc ?? '—'}
-                  valueTone={maxCc !== null && maxCc > 10 ? 'negative' : 'default'}
-                  sublabel={maxCc !== null && maxCc > 10 ? 'Exceeds CC > 10' : 'Radon cyclomatic'}
-                />
-                <StatCard
-                  label="Maintainability"
-                  value={
-                    result.maintainability_index !== null &&
-                    result.maintainability_index !== undefined
-                      ? formatMetric(result.maintainability_index, 2)
-                      : '—'
-                  }
-                  sublabel="Radon MI (informational)"
-                />
-                <StatCard
-                  label="Static Findings"
-                  value={result.findings ? result.findings.length : 0}
-                  sublabel={result.status === 'ok' ? 'Complete scan' : result.status}
-                />
-              </div>
-
-              {/* Functions breakdown */}
-              {Array.isArray(result.functions) && result.functions.length > 0 && (
-                <div className="overflow-hidden rounded-lg border border-border bg-surface">
-                  <div className="border-b border-border px-4 py-2.5 flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      Functions ({result.functions.length})
-                    </h3>
-                    <span className="font-mono text-[11px] text-ink-dim">Click row to jump</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-border bg-surface-inset text-[11px] uppercase tracking-wider text-ink-dim">
-                        <tr>
-                          <th className="px-4 py-2 font-medium">Qualified Name</th>
-                          <th className="px-3 py-2 font-medium">Lines</th>
-                          <th className="px-4 py-2 font-medium text-right">Complexity (CC)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border font-mono">
-                        {result.functions.map((fn) => {
-                          const highCc =
-                            typeof fn.cyclomatic_complexity === 'number' &&
-                            fn.cyclomatic_complexity > 10;
-                          return (
-                            <tr
-                              key={`${fn.name}-${fn.start_line}`}
-                              onClick={() => setHighlightedLine(fn.start_line)}
-                              className="cursor-pointer hover:bg-surface-raised transition-colors"
-                            >
-                              <td className="px-4 py-2 text-ink">{fn.name}</td>
-                              <td className="px-3 py-2 text-ink-muted tabular-nums">
-                                {fn.start_line}–{fn.end_line}
-                              </td>
-                              <td className="px-4 py-2 text-right tabular-nums">
-                                <span
-                                  className={
-                                    highCc
-                                      ? 'rounded border border-critical/40 bg-critical-dim px-1.5 py-0.5 text-critical font-semibold'
-                                      : 'text-ink'
-                                  }
-                                >
-                                  {fn.cyclomatic_complexity ?? '—'}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Findings & Recommendations panel */}
-              <div className="overflow-hidden rounded-lg border border-border bg-surface">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                  <div className="flex items-center gap-1" role="tablist" aria-label="Findings view">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={resultsTab === 'findings'}
-                      onClick={() => setResultsTab('findings')}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                        resultsTab === 'findings'
-                          ? 'bg-surface-raised text-ink border border-border-strong'
-                          : 'text-ink-muted hover:text-ink border border-transparent'
-                      }`}
-                    >
-                      Findings ({result.findings?.length || 0})
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={resultsTab === 'recommendations'}
-                      onClick={() => setResultsTab('recommendations')}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                        resultsTab === 'recommendations'
-                          ? 'bg-surface-raised text-ink border border-border-strong'
-                          : 'text-ink-muted hover:text-ink border border-transparent'
-                      }`}
-                    >
-                      Recommendations ({result.recommendations?.length || 0})
-                    </button>
-                  </div>
-
-                  {resultsTab === 'findings' && (
-                    <div className="flex items-center gap-1" role="group" aria-label="Filter by severity">
-                      {['all', 'high', 'medium', 'low'].map((level) => (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => setSeverityFilter(level)}
-                          className={`rounded px-2 py-0.5 font-mono text-[11px] uppercase transition-colors cursor-pointer ${
-                            severityFilter === level
-                              ? 'bg-accent-dim text-accent border border-accent/40'
-                              : 'text-ink-dim hover:text-ink border border-transparent'
-                          }`}
-                        >
-                          {level}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {resultsTab === 'findings' ? (
-                  filteredFindings.length === 0 ? (
-                    <div className="flex items-center justify-center gap-2 p-6 text-xs text-ink-muted">
-                      <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-                      {result.findings?.length === 0
-                        ? 'No static findings reported for this module.'
-                        : `No ${severityFilter}-severity findings match the active filter.`}
+              <div data-reveal-item className="flex-1">
+                {inspectorTab === 'findings' &&
+                  (filteredFindings.length === 0 ? (
+                    <div className="flex items-center gap-2 px-5 py-8 text-[13px] text-ink-muted">
+                      <CheckCircle2 className="h-4 w-4 text-ok shrink-0" aria-hidden="true" />
+                      <span>
+                        {result.findings?.length === 0
+                          ? 'No static findings reported for this module.'
+                          : `No ${severityFilter}-severity findings match the active filter.`}
+                      </span>
                     </div>
                   ) : (
                     <ul className="divide-y divide-border">
-                      {filteredFindings.map((finding, idx) => (
-                        <li
-                          key={`${finding.rule_id}-${finding.start_line}-${finding.start_column}-${idx}`}
-                          onClick={() => setHighlightedLine(finding.start_line)}
-                          className="cursor-pointer p-4 hover:bg-surface-raised/70 transition-colors space-y-1.5"
-                        >
+                      {filteredFindings.map((finding, idx) => {
+                        const isSelected = highlightedLine === finding.start_line;
+                        return (
+                          <li key={`${finding.rule_id}-${finding.start_line}-${finding.start_column}-${idx}`}>
+                            <button
+                              type="button"
+                              onClick={() => setHighlightedLine(finding.start_line)}
+                              className={`w-full text-left px-5 py-3.5 transition-colors cursor-pointer hover:bg-hover ${
+                                isSelected ? 'bg-elevated' : ''
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <SeverityBadge severity={finding.severity} compact />
+                                  <span className="font-mono text-[12px] font-medium text-ink">
+                                    {finding.rule_id}
+                                  </span>
+                                  <span className="text-[11.5px] text-ink-dim truncate">
+                                    {finding.category}
+                                  </span>
+                                </div>
+                                <span className="font-mono text-[11.5px] tabular-nums text-ink-muted shrink-0">
+                                  L{finding.start_line}:{finding.start_column}
+                                  {finding.end_line !== finding.start_line
+                                    ? `–${finding.end_line}`
+                                    : ''}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[13px] text-ink">{finding.description}</p>
+                              <p className="mt-1 text-[12px] text-ink-muted leading-relaxed">
+                                {finding.explanation} {finding.recommended_improvement}
+                              </p>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ))}
+
+                {inspectorTab === 'recommendations' &&
+                  ((result.recommendations?.length || 0) === 0 ? (
+                    <div className="flex items-center gap-2 px-5 py-8 text-[13px] text-ink-muted">
+                      <CheckCircle2 className="h-4 w-4 text-ok shrink-0" aria-hidden="true" />
+                      <span>No rule-based refactoring suggestions for this module.</span>
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {result.recommendations.map((rec) => (
+                        <li key={rec.rule_id} className="px-5 py-3.5 space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <SeverityBadge severity={finding.severity} />
-                              <span className="font-mono text-xs font-semibold text-ink">
-                                {finding.rule_id}
+                            <div className="flex items-center gap-2.5">
+                              <SeverityBadge severity={rec.severity} compact />
+                              <span className="font-mono text-[12px] font-medium text-ink">
+                                {rec.rule_id}
                               </span>
-                              <span className="rounded bg-surface-inset px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ink-dim border border-border">
-                                {finding.source} · {finding.category}
+                              <span className="text-[11.5px] text-ink-dim">
+                                {rec.count} {rec.count === 1 ? 'hit' : 'hits'}
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] text-accent tabular-nums">
-                              L{finding.start_line}:{finding.start_column}
-                              {finding.end_line !== finding.start_line
-                                ? `–L${finding.end_line}`
-                                : ''}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                              {rec.lines.map((line) => (
+                                <button
+                                  key={line}
+                                  type="button"
+                                  onClick={() => setHighlightedLine(line)}
+                                  className="text-ink-muted hover:text-ink hover:underline cursor-pointer tabular-nums"
+                                >
+                                  L{line}
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                          <p className="text-xs font-medium text-ink">{finding.description}</p>
-                          <p className="text-xs text-ink-muted leading-relaxed">
-                            {finding.explanation}
+                          <p className="text-[12.5px] text-ink-muted leading-relaxed">
+                            {rec.explanation}
                           </p>
-                          <p className="text-xs text-success/90 leading-relaxed">
-                            <span className="font-semibold">Suggestion:</span>{' '}
-                            {finding.recommended_improvement}
+                          <p className="text-[12.5px] text-ink leading-relaxed">
+                            <span className="text-ink-dim mr-1">Action:</span>
+                            {rec.recommended_improvement}
                           </p>
                         </li>
                       ))}
                     </ul>
-                  )
-                ) : (result.recommendations?.length || 0) === 0 ? (
-                  <div className="flex items-center justify-center gap-2 p-6 text-xs text-ink-muted">
-                    <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-                    No rule-based refactoring suggestions for this module.
-                  </div>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {result.recommendations.map((rec) => (
-                      <li key={rec.rule_id} className="p-4 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <SeverityBadge severity={rec.severity} />
-                            <span className="font-mono text-xs font-semibold text-ink">
-                              {rec.rule_id}
-                            </span>
-                            <span className="text-[11px] text-ink-dim">
-                              {rec.count} {rec.count === 1 ? 'occurrence' : 'occurrences'}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
-                            {rec.lines.map((line) => (
+                  ))}
+
+                {inspectorTab === 'functions' &&
+                  ((result.functions?.length || 0) === 0 ? (
+                    <p className="px-5 py-8 text-[13px] text-ink-muted">
+                      No functions or methods detected in this module.
+                    </p>
+                  ) : (
+                    <TechnicalTable
+                      className="border-x-0 border-t-0"
+                      headers={[
+                        { label: 'Qualified name', className: 'px-5' },
+                        { label: 'Span', className: 'px-3' },
+                        { label: 'Complexity', align: 'right', className: 'px-5' },
+                      ]}
+                    >
+                      {result.functions.map((fn) => {
+                        const highCc =
+                          typeof fn.cyclomatic_complexity === 'number' &&
+                          fn.cyclomatic_complexity > 10;
+                        return (
+                          <tr key={`${fn.name}-${fn.start_line}`} className="hover:bg-hover transition-colors">
+                            <td className="px-5 py-2.5">
                               <button
-                                key={line}
                                 type="button"
-                                onClick={() => setHighlightedLine(line)}
-                                className="rounded border border-border bg-surface-inset px-1.5 py-0.5 text-accent hover:border-accent/60 cursor-pointer"
+                                onClick={() => setHighlightedLine(fn.start_line)}
+                                className="text-left text-ink hover:underline cursor-pointer"
                               >
-                                L{line}
+                                {fn.name}
                               </button>
-                            ))}
-                          </div>
-                        </div>
-                        <p className="text-xs text-ink-muted">{rec.explanation}</p>
-                        <p className="text-xs text-success/90">
-                          <span className="font-semibold">Action:</span>{' '}
-                          {rec.recommended_improvement}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                            </td>
+                            <td className="px-3 py-2.5 text-ink-dim">
+                              L{fn.start_line}–{fn.end_line}
+                            </td>
+                            <td
+                              className={`px-5 py-2.5 text-right font-medium ${
+                                highCc ? 'text-err' : 'text-ink-muted'
+                              }`}
+                            >
+                              {fn.cyclomatic_complexity ?? '—'}
+                              {highCc && <span className="ml-1.5 text-[11px]">(&gt;10)</span>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </TechnicalTable>
+                  ))}
+              </div>
               </div>
             </>
           )}

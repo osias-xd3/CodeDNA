@@ -1,52 +1,126 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #0B0F19;
-  --color-surface: #131A29;
-  --color-surface-raised: #182235;
-  --color-surface-inset: #0E1422;
-  --color-border: #263247;
-  --color-border-strong: #33435E;
-  --color-ink: #E6ECF5;
-  --color-ink-muted: #94A3B8;
-  --color-ink-dim: #64748B;
-  --color-accent: #22D3EE;
-  --color-accent-dim: #0E3A4A;
-  --color-success: #34D399;
-  --color-success-dim: #0D332B;
-  --color-warning: #FBBF24;
-  --color-warning-dim: #3A2E0E;
-  --color-critical: #F87171;
-  --color-critical-dim: #3D1A1F;
+  /* CodeDNA Monochromatic Cinematic Design System */
+  --color-bg: #050505;
+  --color-surface: #111111;
+  --color-elevated: #181818;
+  --color-hover: #1E1E1E;
+
+  --color-border: #292929;
+  --color-border-strong: #3E3E3E;
+
+  --color-ink: #F5F5F5;          /* 18.69:1 on #050505 */
+  --color-ink-muted: #909090;    /* 6.38:1 on #050505, 5.91:1 on #111111 */
+  --color-ink-dim: #828282;      /* 5.30:1 on #050505, 4.91:1 on #111111, 4.62:1 on #181818 */
+
+  /* Strictly semantic outcomes (warnings, errors, regressions, improvements only) */
+  --color-ok: #5EC28A;
+  --color-warn: #D9B45B;
+  --color-err: #E06C65;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
+  --cdna-bg: #050505;
+  --cdna-surface: #111111;
+  --cdna-elevated: #181818;
+  --cdna-border: #292929;
+  --cdna-border-strong: #3E3E3E;
+  --cdna-ink: #F5F5F5;
+  --cdna-muted: #909090;
+  --cdna-dim: #828282;
   font-family: var(--font-sans);
-  background-color: var(--color-canvas);
-  color: var(--color-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: var(--cdna-bg);
+  color: var(--cdna-ink);
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  background-color: var(--cdna-bg);
+}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: var(--color-canvas);
+  background-color: var(--cdna-bg);
+  color: var(--cdna-ink);
+  overflow-x: clip;
 }
 
-/* Crisp custom scrollbars matching dark surfaces */
+/* Fine monochromatic film grain (used subtly on hero/landing only) */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+}
+
+/* Consistent accessible focus indicator */
+:focus-visible {
+  outline: 1.5px solid var(--cdna-ink);
+  outline-offset: 2px;
+}
+
+/* Animated button fill sweep */
+.btn-sweep {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-sweep::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: translateX(-101%);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-sweep:hover::before,
+.btn-sweep:focus-visible::before {
+  transform: translateX(0);
+}
+
+.btn-sweep-primary::before {
+  background-color: #DCDCDC;
+}
+
+.btn-sweep-secondary::before {
+  background-color: #F5F5F5;
+}
+
+.btn-sweep-secondary:hover,
+.btn-sweep-secondary:focus-visible {
+  color: #050505;
+  border-color: #F5F5F5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-sweep::before,
+  .motion-safe-bar {
+    transition: none !important;
+  }
+}
+
+/* Subtle native scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #263247 transparent;
+  scrollbar-color: #2E2E2E transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 *::-webkit-scrollbar-track {
@@ -54,14 +128,24 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #263247;
+  background-color: #2E2E2E;
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #33435E;
+  background-color: #444444;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+input[type="number"].no-spin::-webkit-inner-spin-button,
+input[type="number"].no-spin::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"].no-spin {
+  -moz-appearance: textfield;
 }

@@ -1,30 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeftRight,
-  GitCompareArrows,
-  Loader2,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { ArrowLeftRight, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { compareCode } from '../api/client.js';
+import AnimatedButton from '../components/AnimatedButton.jsx';
 import CodeEditor from '../components/CodeEditor.jsx';
+import MetricDisplay from '../components/MetricDisplay.jsx';
 import NoticeBanner from '../components/NoticeBanner.jsx';
 import SeverityBadge from '../components/SeverityBadge.jsx';
-import StatCard from '../components/StatCard.jsx';
+import TechnicalTable from '../components/TechnicalTable.jsx';
 import { COMPARE_EXAMPLES } from '../data/examples.js';
-import {
-  formatSignedDelta,
-  maxComplexity,
-  readPythonFile,
-} from '../utils/format.js';
+import { formatSignedDelta, maxComplexity, readPythonFile } from '../utils/format.js';
 
 const DEFAULT_PAIR = COMPARE_EXAMPLES[0];
 
-function scoreDeltaTone(delta, lowerIsBetter = false) {
-  if (delta === null || delta === undefined || delta === 0) return 'neutral';
+function deltaTone(delta, lowerIsBetter = false) {
+  if (delta === null || delta === undefined || delta === 0) return 'muted';
   const improved = lowerIsBetter ? delta < 0 : delta > 0;
-  return improved ? 'positive' : 'negative';
+  return improved ? 'ok' : 'err';
 }
 
 function diffFindingsByRule(beforeResult, afterResult) {
@@ -171,16 +162,88 @@ export default function ComparePage() {
     return diffFindingsByRule(comparison.before, comparison.after);
   }, [comparison]);
 
+  const deltaItems = useMemo(() => {
+    if (!comparison) return [];
+    const d = comparison.deltas;
+    return [
+      {
+        label: 'Score Δ',
+        value: formatSignedDelta(d.health_score),
+        animateNumber: d.health_score,
+        tone: deltaTone(d.health_score),
+        hint:
+          d.health_score === null
+            ? 'Unavailable'
+            : `${comparison.before.health_score} → ${comparison.after.health_score}`,
+      },
+      {
+        label: 'Findings Δ',
+        value: formatSignedDelta(d.finding_count),
+        animateNumber: d.finding_count,
+        tone: deltaTone(d.finding_count, true),
+      },
+      {
+        label: 'Max CC Δ',
+        value: formatSignedDelta(maxCcDelta),
+        animateNumber: maxCcDelta,
+        tone: deltaTone(maxCcDelta, true),
+      },
+      {
+        label: 'LOC Δ',
+        value: formatSignedDelta(d.lines_of_code),
+        animateNumber: d.lines_of_code,
+        tone: 'muted',
+      },
+      {
+        label: 'Functions Δ',
+        value: formatSignedDelta(d.function_count),
+        animateNumber: d.function_count,
+        tone: 'muted',
+      },
+      {
+        label: 'MI Δ',
+        value: formatSignedDelta(d.maintainability_index, 2),
+        animateNumber: d.maintainability_index,
+        digits: 2,
+        tone: deltaTone(d.maintainability_index),
+      },
+    ];
+  }, [comparison, maxCcDelta]);
+
   const fnComp = comparison?.function_comparison;
 
+  const syntaxLine = (snap) =>
+    !isStale && snap?.status === 'invalid' && snap.findings?.[0]
+      ? `Syntax error L${snap.findings[0].start_line}:${snap.findings[0].start_column} — ${snap.findings[0].description}`
+      : null;
+
+  const uploadBtn = (side, refObj, aria) => (
+    <>
+      <input
+        ref={refObj}
+        type="file"
+        accept=".py,.py.txt,text/x-python"
+        onChange={handleUpload(side)}
+        className="hidden"
+        aria-label={aria}
+      />
+      <button
+        type="button"
+        onClick={() => refObj.current?.click()}
+        className="inline-flex items-center gap-1 text-[11.5px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
+      >
+        <Upload className="h-3 w-3" aria-hidden="true" />
+        Upload .py
+      </button>
+    </>
+  );
+
   return (
-    <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-ink-dim mr-1">
-            Pairs
-          </span>
+    <div className="flex flex-1 flex-col">
+      {/* Compact comparison toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-5 py-2 lg:px-8">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1.5 text-[11.5px] text-ink-dim">Pairs</span>
           {COMPARE_EXAMPLES.map((pair) => {
             const active =
               activePairId === pair.id && before === pair.before && after === pair.after;
@@ -190,10 +253,10 @@ export default function ComparePage() {
                 type="button"
                 onClick={() => handleLoadPair(pair)}
                 title={pair.summary}
-                className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`rounded-[2px] px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'border-accent/60 bg-accent-dim text-accent'
-                    : 'border-border bg-surface-inset text-ink-muted hover:border-border-strong hover:text-ink'
+                    ? 'bg-elevated text-ink ring-1 ring-inset ring-border-strong'
+                    : 'text-ink-dim hover:bg-hover hover:text-ink-muted'
                 }`}
               >
                 {pair.label}
@@ -206,7 +269,7 @@ export default function ComparePage() {
           <button
             type="button"
             onClick={handleSwap}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-border-strong hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-[12px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
           >
             <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
             Swap
@@ -214,7 +277,7 @@ export default function ComparePage() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-border-strong hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-[12px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
@@ -222,68 +285,39 @@ export default function ComparePage() {
           <button
             type="button"
             onClick={handleClear}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-critical/50 hover:text-critical transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2 py-1 text-[12px] text-ink-muted hover:text-err transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </button>
-          <button
-            type="button"
-            onClick={handleCompare}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-canvas hover:brightness-110 active:translate-y-px disabled:opacity-60 transition cursor-pointer"
-          >
+          <div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <AnimatedButton size="sm" onClick={handleCompare} disabled={loading}>
             {loading ? (
-              <>
+              <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 Comparing…
-              </>
+              </span>
             ) : (
-              <>
-                <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
-                Compare
-              </>
+              'Compare'
             )}
-          </button>
+          </AnimatedButton>
         </div>
       </div>
 
-      <NoticeBanner variant="info" title="Static comparison disclaimer">
-        Improved static scores, lower complexity, or fewer lint findings do{' '}
-        <strong className="text-ink">not</strong> guarantee behavioral equivalence or correctness.
-        Verify refactored code with your test suite.
-      </NoticeBanner>
+      <div className="border-b border-border bg-bg px-5 py-1.5 text-[11.5px] text-ink-dim lg:px-8">
+        Metric and score deltas measure structure only — they do not establish behavioral equivalence
+        or correctness.
+      </div>
 
       {error && (
-        <NoticeBanner variant="critical" title="Comparison error">
+        <NoticeBanner variant="critical" title="Comparison error" className="border-b border-border">
           {error}
         </NoticeBanner>
       )}
 
       {/* Side-by-side editors */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-muted">Original (Before)</span>
-            <div>
-              <input
-                ref={beforeFileRef}
-                type="file"
-                accept=".py,.py.txt,text/x-python"
-                onChange={handleUpload('before')}
-                className="hidden"
-                aria-label="Upload original Python file"
-              />
-              <button
-                type="button"
-                onClick={() => beforeFileRef.current?.click()}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline cursor-pointer"
-              >
-                <Upload className="h-3 w-3" aria-hidden="true" />
-                Upload .py
-              </button>
-            </div>
-          </div>
+      <div className="grid grid-cols-1 border-b border-border lg:grid-cols-2 lg:divide-x divide-border">
+        <div className="border-b border-border lg:border-b-0">
           <CodeEditor
             id="compare-before"
             label="Original"
@@ -292,391 +326,243 @@ export default function ComparePage() {
             onSubmitShortcut={handleCompare}
             findings={isStale ? [] : comparison?.before?.findings || []}
             filename={beforeFilename}
+            headerActions={uploadBtn('before', beforeFileRef, 'Upload original Python file')}
+            headerError={syntaxLine(comparison?.before)}
             heightClass="h-[310px]"
           />
         </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-muted">Revised (After)</span>
-            <div>
-              <input
-                ref={afterFileRef}
-                type="file"
-                accept=".py,.py.txt,text/x-python"
-                onChange={handleUpload('after')}
-                className="hidden"
-                aria-label="Upload revised Python file"
-              />
-              <button
-                type="button"
-                onClick={() => afterFileRef.current?.click()}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline cursor-pointer"
-              >
-                <Upload className="h-3 w-3" aria-hidden="true" />
-                Upload .py
-              </button>
-            </div>
-          </div>
-          <CodeEditor
-            id="compare-after"
-            label="Revised"
-            value={after}
-            onChange={setAfter}
-            onSubmitShortcut={handleCompare}
-            findings={isStale ? [] : comparison?.after?.findings || []}
-            filename={afterFilename}
-            heightClass="h-[310px]"
-          />
-        </div>
+        <CodeEditor
+          id="compare-after"
+          label="Revised"
+          value={after}
+          onChange={setAfter}
+          onSubmitShortcut={handleCompare}
+          findings={isStale ? [] : comparison?.after?.findings || []}
+          filename={afterFilename}
+          headerActions={uploadBtn('after', afterFileRef, 'Upload revised Python file')}
+          headerError={syntaxLine(comparison?.after)}
+          heightClass="h-[310px]"
+        />
       </div>
 
-      {/* Results */}
       {isStale && (
-        <NoticeBanner variant="warning" title="Inputs modified since last comparison">
-          Click Compare to refresh deltas and function matching.
+        <NoticeBanner variant="warning" title="Inputs modified" className="border-b border-border">
+          Deltas below reflect the previous snapshot. Click Compare to refresh.
         </NoticeBanner>
       )}
 
       {!comparison && !loading && (
-        <div className="rounded-lg border border-dashed border-border-strong bg-surface/50 p-8 text-center text-xs text-ink-muted">
-          Click <strong className="text-ink">Compare</strong> to evaluate both snapshots and inspect
-          signed metric deltas, resolved/introduced findings, and qualified-name function matches.
+        <div className="flex flex-1 items-center justify-center px-6 py-12 text-[13px] text-ink-dim">
+          Click <span className="mx-1 font-medium text-ink">Compare</span> to inspect signed metric
+          deltas, resolved and introduced rules, and qualified-name function matches.
         </div>
       )}
 
       {comparison && (
-        <div className="space-y-5">
-          {/* Side-by-side snapshot summary */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[
-              { title: 'Original Snapshot', data: comparison.before },
-              { title: 'Revised Snapshot', data: comparison.after },
-            ].map(({ title, data }) => (
-              <div
-                key={title}
-                className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3"
-              >
-                <div className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wider text-ink-dim">{title}</p>
-                  <p className="font-mono text-xs text-ink-muted">
-                    status:{' '}
-                    <span
-                      className={
-                        data.status === 'ok'
-                          ? 'text-success'
-                          : data.status === 'invalid'
-                            ? 'text-critical'
-                            : 'text-warning'
-                      }
-                    >
-                      {data.status}
-                    </span>{' '}
-                    · {data.lines_of_code} LOC ·{' '}
-                    {data.findings
-                      ? `${data.findings.length} ${data.findings.length === 1 ? 'finding' : 'findings'}`
-                      : '—'}
-                  </p>
-                  {data.status === 'invalid' && data.findings?.[0] && (
-                    <p className="font-mono text-[11px] text-critical">
-                      L{data.findings[0].start_line}:{data.findings[0].start_column}{' '}
-                      {data.findings[0].description}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right font-mono tabular-nums">
-                  <span className="text-2xl font-semibold text-ink">
-                    {data.health_score ?? '—'}
-                  </span>
-                  <span className="block text-[10px] uppercase text-ink-dim">static score</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Signed Deltas */}
-          <section className="space-y-2.5" aria-label="Signed metric deltas">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              Signed Metric Deltas (After − Before)
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <StatCard
-                label="Health Score Δ"
-                value={formatSignedDelta(comparison.deltas.health_score)}
-                valueTone={scoreDeltaTone(comparison.deltas.health_score)}
-                sublabel={
-                  comparison.deltas.health_score === null ? 'Unavailable' : 'Higher is healthier'
-                }
-              />
-              <StatCard
-                label="Findings Δ"
-                value={formatSignedDelta(comparison.deltas.finding_count)}
-                valueTone={scoreDeltaTone(comparison.deltas.finding_count, true)}
-                sublabel={
-                  comparison.deltas.finding_count === null ? 'Unavailable' : 'Lower is fewer'
-                }
-              />
-              <StatCard
-                label="Max CC Δ"
-                value={formatSignedDelta(maxCcDelta)}
-                valueTone={scoreDeltaTone(maxCcDelta, true)}
-                sublabel={maxCcDelta === null ? 'Unavailable' : 'Cyclomatic max'}
-              />
-              <StatCard
-                label="Lines of Code Δ"
-                value={formatSignedDelta(comparison.deltas.lines_of_code)}
-                valueTone="neutral"
-                sublabel="Physical LOC"
-              />
-              <StatCard
-                label="Functions Δ"
-                value={formatSignedDelta(comparison.deltas.function_count)}
-                valueTone="neutral"
-                sublabel="Total defs"
-              />
-              <StatCard
-                label="Maintainability Δ"
-                value={formatSignedDelta(comparison.deltas.maintainability_index, 2)}
-                valueTone={scoreDeltaTone(comparison.deltas.maintainability_index)}
-                sublabel={
-                  comparison.deltas.maintainability_index === null ? 'Unavailable' : 'Radon MI'
-                }
-              />
+        <div className="flex flex-1 flex-col bg-surface/40">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-5 py-2.5 text-[12px] lg:px-8">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 font-mono tabular-nums">
+              <span>
+                <span className="font-sans text-ink-dim mr-2">Score</span>
+                <span className="text-ink-muted">{comparison.before.health_score ?? '—'}</span>
+                <span className="mx-1.5 text-ink-dim">→</span>
+                <span className="text-ink font-medium">{comparison.after.health_score ?? '—'}</span>
+              </span>
+              <span>
+                <span className="font-sans text-ink-dim mr-2">Findings</span>
+                <span className="text-ink-muted">
+                  {comparison.before.findings?.length ?? '—'}
+                </span>
+                <span className="mx-1.5 text-ink-dim">→</span>
+                <span className="text-ink font-medium">
+                  {comparison.after.findings?.length ?? '—'}
+                </span>
+              </span>
             </div>
 
             {comparison.deltas.severity_counts && (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="flex items-center gap-4 font-mono text-[11px] tabular-nums">
                 {['high', 'medium', 'low'].map((level) => {
                   const b = comparison.before.severity_counts?.[level] ?? 0;
                   const a = comparison.after.severity_counts?.[level] ?? 0;
                   const d = comparison.deltas.severity_counts[level];
                   return (
-                    <div
-                      key={level}
-                      className="flex items-center justify-between rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs"
-                    >
-                      <SeverityBadge severity={level} />
-                      <span className="font-mono tabular-nums text-ink-muted">
-                        {b} → {a}{' '}
-                        <span
-                          className={
-                            d < 0
-                              ? 'text-success font-semibold'
-                              : d > 0
-                                ? 'text-critical font-semibold'
-                                : 'text-ink-dim'
-                          }
-                        >
-                          ({formatSignedDelta(d)})
-                        </span>
+                    <span key={level} className="inline-flex items-center gap-1.5">
+                      <SeverityBadge severity={level} compact />
+                      <span className="text-ink-muted">
+                        {b}→{a}
                       </span>
-                    </div>
+                      <span className={d < 0 ? 'text-ok' : d > 0 ? 'text-err' : 'text-ink-dim'}>
+                        ({formatSignedDelta(d)})
+                      </span>
+                    </span>
                   );
                 })}
               </div>
             )}
-          </section>
+          </div>
 
-          {/* Findings Resolved / Introduced */}
-          <section className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="border-b border-border px-4 py-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Findings Resolved &amp; Introduced (by rule)
-              </h2>
-            </div>
-            {ruleDiffs.length === 0 ? (
-              <p className="p-4 text-xs text-ink-muted">
-                {comparison.before.status === 'invalid' || comparison.after.status === 'invalid'
-                  ? 'Rule comparison unavailable when either snapshot contains invalid Python syntax.'
-                  : 'Neither snapshot reported static findings.'}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-surface-inset text-[11px] uppercase tracking-wider text-ink-dim">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">Rule</th>
-                      <th className="px-3 py-2 font-medium">Severity</th>
-                      <th className="px-3 py-2 font-medium">Before</th>
-                      <th className="px-3 py-2 font-medium">After</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
-                      <th className="px-4 py-2 font-medium text-right">Δ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border font-mono tabular-nums">
-                    {ruleDiffs.map((row) => {
-                      const statusLabel =
-                        row.delta < 0
-                          ? 'Resolved'
-                          : row.delta > 0
-                            ? 'Introduced'
-                            : 'Unchanged';
-                      return (
-                        <tr key={row.rule_id}>
-                          <td className="px-4 py-2 font-semibold text-ink">{row.rule_id}</td>
-                          <td className="px-3 py-2">
-                            <SeverityBadge severity={row.severity} />
-                          </td>
-                          <td className="px-3 py-2 text-ink-muted">
-                            {row.beforeCount}
-                            {row.beforeLines.length > 0 && (
-                              <span className="text-ink-dim ml-1">
-                                (L{row.beforeLines.join(', L')})
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-ink-muted">
-                            {row.afterCount}
-                            {row.afterLines.length > 0 && (
-                              <span className="text-ink-dim ml-1">
-                                (L{row.afterLines.join(', L')})
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-2">
-                            <span
-                              className={
-                                row.delta < 0
-                                  ? 'text-success'
-                                  : row.delta > 0
-                                    ? 'text-critical'
-                                    : 'text-ink-dim'
-                              }
-                            >
-                              {statusLabel}
-                            </span>
-                          </td>
-                          <td className="px-4 py-2 text-right font-semibold text-ink">
-                            {formatSignedDelta(row.delta)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          <MetricDisplay items={deltaItems} />
+
+          {/* Aligned side-by-side tables */}
+          <div className="grid flex-1 grid-cols-1 xl:grid-cols-2 xl:divide-x divide-border">
+            <section className="border-b border-border xl:border-b-0">
+              <div className="flex h-10 items-center justify-between border-b border-border bg-surface px-5 lg:px-8">
+                <h2 className="text-[12.5px] font-medium text-ink">Rule changes</h2>
+                <span className="font-mono text-[11px] text-ink-dim tabular-nums">
+                  {ruleDiffs.length} {ruleDiffs.length === 1 ? 'rule' : 'rules'}
+                </span>
               </div>
-            )}
-          </section>
-
-          {/* Function Matching */}
-          <section className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Function Matching (qualified name)
-              </h2>
-              {fnComp && (
-                <div className="flex flex-wrap gap-3 font-mono text-[11px] text-ink-dim tabular-nums">
-                  <span>matched: {fnComp.matched.length}</span>
-                  <span>added: {fnComp.added.length}</span>
-                  <span>removed: {fnComp.removed.length}</span>
-                  <span className={fnComp.ambiguous.length > 0 ? 'text-warning' : ''}>
-                    ambiguous: {fnComp.ambiguous.length}
-                  </span>
-                </div>
+              {ruleDiffs.length === 0 ? (
+                <p className="px-5 py-6 text-[12.5px] text-ink-dim lg:px-8">
+                  {comparison.before.status === 'invalid' || comparison.after.status === 'invalid'
+                    ? 'Unavailable when either snapshot contains syntax errors.'
+                    : 'No static findings in either snapshot.'}
+                </p>
+              ) : (
+                <TechnicalTable
+                  className="border-0"
+                  headers={[
+                    { label: 'Rule', className: 'px-5 lg:px-8' },
+                    { label: 'Sev', className: 'px-3' },
+                    { label: 'Before', className: 'px-3' },
+                    { label: 'After', className: 'px-3' },
+                    { label: 'Δ', align: 'right', className: 'px-5 lg:px-8' },
+                  ]}
+                >
+                  {ruleDiffs.map((row) => (
+                    <tr key={row.rule_id} className="hover:bg-hover transition-colors">
+                      <td className="px-5 py-2.5 text-ink font-medium lg:px-8">{row.rule_id}</td>
+                      <td className="px-3 py-2.5">
+                        <SeverityBadge severity={row.severity} compact />
+                      </td>
+                      <td className="px-3 py-2.5 text-ink-muted">
+                        {row.beforeCount}
+                        {row.beforeLines.length > 0 && (
+                          <span className="ml-1 text-ink-dim">(L{row.beforeLines.join(',')})</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-ink-muted">
+                        {row.afterCount}
+                        {row.afterLines.length > 0 && (
+                          <span className="ml-1 text-ink-dim">(L{row.afterLines.join(',')})</span>
+                        )}
+                      </td>
+                      <td
+                        className={`px-5 py-2.5 text-right font-medium lg:px-8 ${
+                          row.delta < 0 ? 'text-ok' : row.delta > 0 ? 'text-err' : 'text-ink-dim'
+                        }`}
+                      >
+                        {formatSignedDelta(row.delta)}
+                      </td>
+                    </tr>
+                  ))}
+                </TechnicalTable>
               )}
-            </div>
+            </section>
 
-            {!fnComp ||
-            (fnComp.matched.length === 0 &&
-              fnComp.added.length === 0 &&
-              fnComp.removed.length === 0 &&
-              fnComp.ambiguous.length === 0) ? (
-              <p className="p-4 text-xs text-ink-muted">
-                {comparison.before.status === 'invalid' || comparison.after.status === 'invalid'
-                  ? 'Function matching is unavailable when either snapshot has syntax errors.'
-                  : 'No functions detected in either snapshot.'}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-surface-inset text-[11px] uppercase tracking-wider text-ink-dim">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">Qualified Name</th>
-                      <th className="px-3 py-2 font-medium">Match</th>
-                      <th className="px-3 py-2 font-medium">Span (Before → After)</th>
-                      <th className="px-3 py-2 font-medium text-right">Span Δ</th>
-                      <th className="px-4 py-2 font-medium text-right">CC (Before → After)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border font-mono tabular-nums">
-                    {fnComp.matched.map((item) => {
-                      const bSpan = item.before.end_line - item.before.start_line + 1;
-                      const aSpan = item.after.end_line - item.after.start_line + 1;
-                      return (
-                        <tr key={`matched-${item.name}`}>
-                          <td className="px-4 py-2 text-ink">{item.name}</td>
-                          <td className="px-3 py-2 text-accent">Matched</td>
-                          <td className="px-3 py-2 text-ink-muted">
-                            {bSpan}L → {aSpan}L
-                          </td>
-                          <td className="px-3 py-2 text-right text-ink">
-                            {formatSignedDelta(item.delta.line_span)}
-                          </td>
-                          <td className="px-4 py-2 text-right text-ink">
-                            {item.before.cyclomatic_complexity ?? '—'} →{' '}
-                            {item.after.cyclomatic_complexity ?? '—'}{' '}
-                            <span
-                              className={
-                                item.delta.cyclomatic_complexity < 0
-                                  ? 'text-success'
-                                  : item.delta.cyclomatic_complexity > 0
-                                    ? 'text-critical'
-                                    : 'text-ink-dim'
-                              }
-                            >
-                              ({formatSignedDelta(item.delta.cyclomatic_complexity)})
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {fnComp.added.map((fn) => (
-                      <tr key={`added-${fn.name}-${fn.start_line}`}>
-                        <td className="px-4 py-2 text-ink">{fn.name}</td>
-                        <td className="px-3 py-2 text-success">Added</td>
-                        <td className="px-3 py-2 text-ink-muted">
-                          — → {fn.end_line - fn.start_line + 1}L
-                        </td>
-                        <td className="px-3 py-2 text-right text-ink-dim">—</td>
-                        <td className="px-4 py-2 text-right text-ink">
-                          — → {fn.cyclomatic_complexity ?? '—'}
-                        </td>
-                      </tr>
-                    ))}
-                    {fnComp.removed.map((fn) => (
-                      <tr key={`removed-${fn.name}-${fn.start_line}`}>
-                        <td className="px-4 py-2 text-ink">{fn.name}</td>
-                        <td className="px-3 py-2 text-critical">Removed</td>
-                        <td className="px-3 py-2 text-ink-muted">
-                          {fn.end_line - fn.start_line + 1}L → —
-                        </td>
-                        <td className="px-3 py-2 text-right text-ink-dim">—</td>
-                        <td className="px-4 py-2 text-right text-ink">
-                          {fn.cyclomatic_complexity ?? '—'} → —
-                        </td>
-                      </tr>
-                    ))}
-                    {fnComp.ambiguous.map((item) => (
-                      <tr key={`ambig-${item.name}`}>
-                        <td className="px-4 py-2 text-ink">{item.name}</td>
-                        <td className="px-3 py-2 text-warning">Ambiguous</td>
-                        <td className="px-3 py-2 text-ink-muted" colSpan={3}>
-                          {item.before_count} definition(s) before vs {item.after_count} after —
-                          cannot match unambiguously.
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <section>
+              <div className="flex h-10 items-center justify-between gap-2 border-b border-border bg-surface px-5 lg:px-8">
+                <h2 className="text-[12.5px] font-medium text-ink">Function matching</h2>
+                {fnComp && (
+                  <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-ink-dim">
+                    <span>={fnComp.matched.length}</span>
+                    <span className={fnComp.added.length > 0 ? 'text-ok' : ''}>
+                      +{fnComp.added.length}
+                    </span>
+                    <span className={fnComp.removed.length > 0 ? 'text-err' : ''}>
+                      −{fnComp.removed.length}
+                    </span>
+                    <span className={fnComp.ambiguous.length > 0 ? 'text-warn' : ''}>
+                      ?{fnComp.ambiguous.length}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </section>
 
-          {comparison.note && (
-            <p className="text-[11px] text-ink-dim">
-              Backend note: {comparison.note} · MI delta precision shown to 2 decimals.
-            </p>
-          )}
+              {!fnComp ||
+              (fnComp.matched.length === 0 &&
+                fnComp.added.length === 0 &&
+                fnComp.removed.length === 0 &&
+                fnComp.ambiguous.length === 0) ? (
+                <p className="px-5 py-6 text-[12.5px] text-ink-dim lg:px-8">
+                  {comparison.before.status === 'invalid' || comparison.after.status === 'invalid'
+                    ? 'Unavailable when either snapshot contains syntax errors.'
+                    : 'No functions detected in either snapshot.'}
+                </p>
+              ) : (
+                <TechnicalTable
+                  className="border-0"
+                  headers={[
+                    { label: 'Qualified name', className: 'px-5 lg:px-8' },
+                    { label: 'Status', className: 'px-3' },
+                    { label: 'Span Δ', align: 'right', className: 'px-3' },
+                    { label: 'CC', align: 'right', className: 'px-5 lg:px-8' },
+                  ]}
+                >
+                  {fnComp.matched.map((item) => (
+                    <tr key={`matched-${item.name}`} className="hover:bg-hover transition-colors">
+                      <td className="px-5 py-2.5 text-ink lg:px-8">{item.name}</td>
+                      <td className="px-3 py-2.5 font-sans text-ink-muted">Matched</td>
+                      <td className="px-3 py-2.5 text-right text-ink-muted">
+                        {formatSignedDelta(item.delta.line_span)}L
+                      </td>
+                      <td className="px-5 py-2.5 text-right lg:px-8">
+                        <span className="text-ink-dim">
+                          {item.before.cyclomatic_complexity ?? '—'}→
+                          {item.after.cyclomatic_complexity ?? '—'}
+                        </span>{' '}
+                        <span
+                          className={
+                            item.delta.cyclomatic_complexity < 0
+                              ? 'text-ok font-medium'
+                              : item.delta.cyclomatic_complexity > 0
+                                ? 'text-err font-medium'
+                                : 'text-ink-dim'
+                          }
+                        >
+                          ({formatSignedDelta(item.delta.cyclomatic_complexity)})
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {fnComp.added.map((fn) => (
+                    <tr key={`added-${fn.name}-${fn.start_line}`} className="hover:bg-hover transition-colors">
+                      <td className="px-5 py-2.5 text-ink lg:px-8">{fn.name}</td>
+                      <td className="px-3 py-2.5 font-sans text-ok">Added</td>
+                      <td className="px-3 py-2.5 text-right text-ink-dim">
+                        +{fn.end_line - fn.start_line + 1}L
+                      </td>
+                      <td className="px-5 py-2.5 text-right text-ink-muted lg:px-8">
+                        {fn.cyclomatic_complexity ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                  {fnComp.removed.map((fn) => (
+                    <tr key={`removed-${fn.name}-${fn.start_line}`} className="hover:bg-hover transition-colors">
+                      <td className="px-5 py-2.5 text-ink lg:px-8">{fn.name}</td>
+                      <td className="px-3 py-2.5 font-sans text-err">Removed</td>
+                      <td className="px-3 py-2.5 text-right text-ink-dim">
+                        −{fn.end_line - fn.start_line + 1}L
+                      </td>
+                      <td className="px-5 py-2.5 text-right text-ink-dim lg:px-8">
+                        {fn.cyclomatic_complexity ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                  {fnComp.ambiguous.map((item) => (
+                    <tr key={`ambig-${item.name}`} className="hover:bg-hover transition-colors">
+                      <td className="px-5 py-2.5 text-ink lg:px-8">{item.name}</td>
+                      <td className="px-3 py-2.5 font-sans text-warn">Ambiguous</td>
+                      <td className="px-5 py-2.5 text-right font-sans text-ink-dim lg:px-8" colSpan={2}>
+                        {item.before_count} before / {item.after_count} after
+                      </td>
+                    </tr>
+                  ))}
+                </TechnicalTable>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </div>

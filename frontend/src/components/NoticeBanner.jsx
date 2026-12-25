@@ -1,41 +1,25 @@
-import { AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 
 const VARIANTS = {
-  info: {
-    box: 'border-accent/35 bg-accent-dim/55 text-ink',
-    icon: Info,
-    iconColor: 'text-accent',
-  },
-  warning: {
-    box: 'border-warning/35 bg-warning-dim/60 text-ink',
-    icon: AlertTriangle,
-    iconColor: 'text-warning',
-  },
-  critical: {
-    box: 'border-critical/40 bg-critical-dim/65 text-ink',
-    icon: AlertCircle,
-    iconColor: 'text-critical',
-  },
-  success: {
-    box: 'border-success/35 bg-success-dim/60 text-ink',
-    icon: CheckCircle2,
-    iconColor: 'text-success',
-  },
+  info: { bar: 'border-l-ink-muted bg-surface', icon: Info, iconColor: 'text-ink-muted' },
+  warning: { bar: 'border-l-warn bg-warn/[0.06]', icon: AlertTriangle, iconColor: 'text-warn' },
+  critical: { bar: 'border-l-err bg-err/[0.07]', icon: AlertCircle, iconColor: 'text-err' },
+  success: { bar: 'border-l-ok bg-ok/[0.06]', icon: CheckCircle2, iconColor: 'text-ok' },
 };
 
-export default function NoticeBanner({ variant = 'info', title, children, action = null }) {
+export default function NoticeBanner({ variant = 'info', title, children, action = null, className = '' }) {
   const cfg = VARIANTS[variant] || VARIANTS.info;
   const Icon = cfg.icon;
   return (
     <div
       role={variant === 'critical' ? 'alert' : 'status'}
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs leading-relaxed ${cfg.box}`}
+      className={`flex flex-col gap-2 border-l-2 px-4 py-2.5 text-[12.5px] leading-relaxed sm:flex-row sm:items-center sm:justify-between ${cfg.bar} ${className}`}
     >
-      <div className="flex items-start gap-2.5">
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${cfg.iconColor}`} aria-hidden="true" />
-        <div className="space-y-0.5">
-          {title && <p className="font-semibold text-ink">{title}</p>}
-          <div className="text-ink-muted">{children}</div>
+      <div className="flex items-start gap-2.5 min-w-0">
+        <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${cfg.iconColor}`} aria-hidden="true" />
+        <div className="min-w-0">
+          {title && <span className="font-medium text-ink mr-1.5">{title}</span>}
+          <span className="text-ink-muted">{children}</span>
         </div>
       </div>
       {action && <div className="shrink-0 pl-6 sm:pl-0">{action}</div>}
