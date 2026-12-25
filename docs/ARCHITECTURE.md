@@ -1,0 +1,64 @@
+# Architecture
+The static analysis engine is implemented as a Python library. The HTTP analysis routes below are planned. The offline ML experiment has its own published-table schema.
+
+One React application and one synchronous FastAPI service. No persistence or job queue.
+Browser file upload reads one UTF-8 .py file into the same text input used for paste; the API receives JSON, avoiding a second multipart path.
+
+## Boundaries
+- `backend/app/api`: request validation, HTTP responses, orchestration only.
+- `backend/app/analysis`: AST feature extraction, Ruff adapter, Radon metrics, deterministic scoring and recommendation templates. No FastAPI imports.
+- `backend/app/ml`: shared feature schema, offline training/evaluation and trusted Joblib inference. No UI or HTTP logic.
+- `frontend/src/api`: API client; `components`: reusable presentation; `pages`: Analyze, Compare, Evaluation.
+- `data/raw`: verified Long Method CSV for the offline experiment.
+- `artifacts`: model pipeline, metadata and evaluation JSON (currently empty).
+
+## Planned contracts
+- `GET /api/health`: implemented liveness only; does not claim model readiness.
+- `POST /api/analyze`: `{code, filename?}` -> file metrics, function metrics, findings, heuristic score breakdown, recommendations, model status and optional per-function predictions.
+- `POST /api/compare`: `{before, after}` -> two analysis results and metric/score deltas. Match functions by qualified name where possible; disclose added/removed or ambiguous matches.
+- `GET /api/evaluation`: available/unavailable status plus real saved evaluation metadata when available.
+Findings carry tool/rule, severity, message, 1-based start/end line and optional column. Normalize tool locations once. Syntax errors yield located validation responses, no misleading score. Empty input is a validation error; valid code without functions has no predictions.
+
+## Safety and limits
+Treat source strictly as text. Set 100 KiB UTF-8 input and 5,000-line limits, with bounded AST depth/work and Ruff timeout. Ruff uses stdin, fixed arguments, `--isolated`, JSON output, no shell, no fixes. Distinguish lint violations from tool failure. Do not log source or retain uploads. Development proxy avoids broad CORS; bind local servers to loopback. No execution of submitted code.
+
+## ML protocol
+Long Method is binary classification per function (including async functions and class methods). Shared AST/Radon extraction supplies source span, logical statements, argument count, branching, maximum nesting, return count and cyclomatic complexity. Define nested-function ownership consistently and version feature order/schema.
+Use a real dataset with traceable origin, license, label definition, class counts and function/project identifiers. Prefer human-reviewed labels; threshold-generated labels are weak supervision and must be disclosed, never presented as independently established ground truth.
+Deduplicate before splitting; split by source project/file to prevent leakage. Fit preprocessing only on training data. Start with DummyClassifier and a standardized logistic regression pipeline; fix random seed and record split membership. Report positive-class precision/recall/F1, support and confusion matrix on untouched test data, including zero-division handling. No claim of generalization from tiny or single-class splits. Record dependencies, dataset hash, feature version and model version beside artifacts.
+If data or model is absent/incompatible, static analysis remains available and ML is explicitly unavailable. Never substitute a length threshold while labeling it ML.
+
+## Static analysis engine
+
+Call `app.analysis.analyze(source)` with one module as text. The result is JSON-compatible.
+Physical LOC counts lines including comments and blank lines. A final newline terminates a line.
+Function and class counts include nested definitions, methods and async functions. Function records
+carry a dotted lexical name and a 1-based inclusive line span. Columns count Unicode characters
+starting at 1, with exclusive end columns. The parser uses the host Python grammar.
+Compilation checks scope constraints such as a top-level return. No code object is run.
+
+Radon measures each function AST with `cc_visit_ast` and the whole source with
+`mi_visit(multi=True)`. MI is informational. Ruff reads standard input under a fixed filename
+in isolated mode, with caching and fixes disabled, inline noqa suppressions ignored, and a five-second timeout. The engine requests
+stable lint rules and uses a catalogue for explanations and suggested improvements.
+AST reachability checks each statement list independently, reporting direct siblings after an
+unconditional return or raise. It does not infer termination across branches or finally blocks.
+
+| ID | Severity | Finding |
+| --- | --- | --- |
+| F401, F841 | Low | Unused import or local binding |
+| SIM103, SIM210, SIM211 | Low | Boolean branches or conditional expressions |
+| C419 | Low | Unnecessary comprehension in a supported builtin such as any or all |
+| DNA001 | Medium | Unreachable statement in the same block |
+| DNA002 | High | Function cyclomatic complexity greater than 10 |
+| PY-SYNTAX | High | Invalid module, score unavailable |
+
+Policy `static-v1`: deduplicate by rule ID and exact source span. Start at 100 and subtract
+5 per low, 10 per medium and 20 per high finding, with a floor of 0. The result includes the
+severity counts. Only completed static checks contribute. MI and ML predictions carry zero weight.
+
+Valid complete runs return `ok`. A failed tool returns `partial` with tool errors, available
+metrics and findings, and a null score. Invalid Python returns `invalid` with a located syntax
+diagnostic and a null score. Empty input and resource violations raise `InputError`. Limits are
+100 KiB UTF-8, 5,000 physical lines, 800 tokens per logical line, 25,000 AST nodes and depth 100.
+The engine uses no file paths supplied by the caller. Examples are in `examples/static/`.

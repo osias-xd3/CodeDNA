@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 192">
+<title>Long Method baseline validation scores</title>
+<rect width="600" height="192" fill="white"/>
+<g font-family="sans-serif" font-size="14" fill="#162535">
+<text x="15" y="25">Training baselines · mean of five validation folds</text>
+<text x="15" y="60">Majority class · F1</text>
+<rect x="175" y="45" width="330" height="18" fill="#e4e8eb"/>
+<rect x="175" y="45" width="0.00" height="18" fill="#287893"/>
+<text x="520" y="60">0.000</text>
+<text x="15" y="94">Majority class · MCC</text>
+<rect x="175" y="79" width="330" height="18" fill="#e4e8eb"/>
+<rect x="175" y="79" width="0.00" height="18" fill="#287893"/>
+<text x="520" y="94">0.000</text>
+<text x="15" y="128">LOC ≥ 50 · F1</text>
+<rect x="175" y="113" width="330" height="18" fill="#e4e8eb"/>
+<rect x="175" y="113" width="231.90" height="18" fill="#287893"/>
+<text x="520" y="128">0.703</text>
+<text x="15" y="162">LOC ≥ 50 · MCC</text>
+<rect x="175" y="147" width="330" height="18" fill="#e4e8eb"/>
+<rect x="175" y="147" width="202.59" height="18" fill="#287893"/>
+<text x="520" y="162">0.614</text>
+</g></svg>

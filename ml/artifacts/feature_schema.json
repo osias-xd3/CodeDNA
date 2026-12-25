@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "scope": "Published Long Method table only",
+  "live_source_compatible": false,
+  "phase2_schema": "feature_schema.json",
+  "ordered_features": [
+    "loc",
+    "lloc",
+    "scloc",
+    "comments",
+    "single_comments",
+    "multi_comments",
+    "blanks",
+    "h1",
+    "h2",
+    "n1",
+    "n2",
+    "vocabulary",
+    "length",
+    "calculated_length",
+    "volume",
+    "difficulty",
+    "effort",
+    "time",
+    "bugs"
+  ],
+  "representation": "Unmodified numeric measurements in release order. Each training fold fits its own standardization for logistic regression."
+}

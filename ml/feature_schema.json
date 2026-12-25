@@ -1,0 +1,10 @@
+{
+  "schema_version": "0.1.0",
+  "task": "Long Method",
+  "status": "blocked_pending_extraction_evidence",
+  "dataset_doi": "10.5281/zenodo.7512516",
+  "dataset_sha256": "686b26feefdbc001d0d2d43c9ee5ae476ed055501021511ac5a191572954b9a5",
+  "target_column_verbatim": "Experince Based ",
+  "ordered_features": [],
+  "reason": "No verified mapping from original method source boundaries and extractor behavior to released rows. An empty list does not define a usable model input."
+}
