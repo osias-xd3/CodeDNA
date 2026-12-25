@@ -1,5 +1,5 @@
 # Architecture
-The static analysis engine is implemented as a Python library. The HTTP analysis routes below are planned. The offline ML experiment has its own published-table schema.
+The static analysis engine, FastAPI backend routes (`/api/health`, `/api/analyze`, `/api/compare`, `/api/evaluation`), and read-only ML evaluation loader are implemented. The offline Long Method experiment is trained on the published-table schema under `ml/artifacts/` with live source predictions explicitly disabled (`live_validated: false`, `live_predictions_available: false`). Frontend UI pages remain pending (Phase 6).
 
 One React application and one synchronous FastAPI service. No persistence or job queue.
 Browser file upload reads one UTF-8 .py file into the same text input used for paste; the API receives JSON, avoiding a second multipart path.
@@ -10,13 +10,13 @@ Browser file upload reads one UTF-8 .py file into the same text input used for p
 - `backend/app/ml`: shared feature schema, offline training/evaluation and trusted Joblib inference. No UI or HTTP logic.
 - `frontend/src/api`: API client; `components`: reusable presentation; `pages`: Analyze, Compare, Evaluation.
 - `data/raw`: verified Long Method CSV for the offline experiment.
-- `artifacts`: model pipeline, metadata and evaluation JSON (currently empty).
+- `ml/artifacts`: single authoritative location for trained offline model pipeline (`model.joblib`), metadata (`model_metadata.json`), evaluation metrics (`metrics.json`), offline schema (`feature_schema.json`), comparison CSV/plots, and confusion matrix image. (The top-level `artifacts/` directory is unused.)
 
-## Planned contracts
-- `GET /api/health`: implemented liveness only; does not claim model readiness.
-- `POST /api/analyze`: `{code, filename?}` -> file metrics, function metrics, findings, heuristic score breakdown, recommendations, model status and optional per-function predictions.
-- `POST /api/compare`: `{before, after}` -> two analysis results and metric/score deltas. Match functions by qualified name where possible; disclose added/removed or ambiguous matches.
-- `GET /api/evaluation`: available/unavailable status plus real saved evaluation metadata when available.
+## Implemented HTTP contracts
+- `GET /api/health`: liveness check returning `{"status": "ok", "stage": "phase5"}`.
+- `POST /api/analyze`: `{code, filename?}` -> static analysis report (`status`, `lines_of_code`, `score_version`, `functions`, `function_count`, `class_count`, `maintainability_index`, `tool_errors`, `findings`, `health_score`, `severity_counts`), sanitized display `filename`, grouped `recommendations`, `model_status`, `live_predictions_available` (`false` until live feature extraction parity is verified), and `predictions` (`[]`). `InputError` maps to HTTP 422; syntax errors return HTTP 200 with `status: "invalid"` and `health_score: null`.
+- `POST /api/compare`: `{before, after, before_filename?, after_filename?}` -> two full analysis payloads, signed metric/score deltas (`after - before`, `null` when unavailable/invalid), qualified-name function matching (`matched`, `added`, `removed`, `ambiguous`), and an explicit note that deltas do not establish behavioral equivalence.
+- `GET /api/evaluation`: reads `ml/artifacts/` and returns `available`, `status` (`offline_table_only`, `baseline_cv_only`, or `unavailable`), `training_status`, `live_validated`, `live_predictions_available`, dataset/split summary, feature schema compatibility status, CV fold/mean/SD metrics, held-out test metrics with confusion matrices, and artifact file list.
 Findings carry tool/rule, severity, message, 1-based start/end line and optional column. Normalize tool locations once. Syntax errors yield located validation responses, no misleading score. Empty input is a validation error; valid code without functions has no predictions.
 
 ## Safety and limits

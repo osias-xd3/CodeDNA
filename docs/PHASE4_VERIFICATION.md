@@ -1,6 +1,21 @@
 # Phase 4 verification
 
-Phase 5 readiness is blocked pending real Ruff and Radon verification.
+**Status: Passed (verified locally in `.venv-phase4`).**
+
+The earlier sandbox run below could not install Ruff or Radon from PyPI, so 1 integration test skipped. Local verification using `.venv-phase4` (CPython 3.14.10) has now completed:
+
+- `radon 6.0.1` and `ruff 0.17.8` are installed and `pip check` reports no broken requirements.
+- `.venv-phase4/bin/python -m pytest backend/tests ml/tests -v -rs` passed **25/25** tests (0 failed, 0 skipped, 1 non-blocking `StarletteDeprecationWarning` regarding `httpx` -> `httpx2`), including `test_examples_with_real_tools`.
+- Direct analysis of all four files in `examples/static/` returned expected statuses and scores:
+  - `clean.py`: `status="ok"`, `health_score=100`, CC `1`, MI `88.56`.
+  - `complex.py`: `status="ok"`, `health_score=80`, CC `11`, MI `54.70`, `DNA002` (lines 1–23).
+  - `redundant.py`: `status="ok"`, `health_score=70`, MI `73.04`, 5 findings (`F401:1`, `F841:5`, `SIM103:6`, `C419:6`, `DNA001:14`).
+  - `invalid.py.txt`: `status="invalid"`, `health_score=null`, `PY-SYNTAX` (line 1, column 24–25).
+- Four Ruff lint findings discovered in `backend/` during Phase 5 onboarding (`TRY004` in `adapters.py`, `I001` in `findings.py`, `test_analysis.py`, `test_health.py`) were fixed without disabling rules, and `known-first-party = ["app"]` was added under `[tool.ruff.lint.isort]` in `pyproject.toml`.
+
+## Historical sandbox verification log
+
+Previously, in the offline sandbox environment:
 
 The application environment is .venv, using CPython 3.14.10 and pip 26.2.2.
 Its base interpreter is /usr/bin/python3.14 and system site packages are disabled.

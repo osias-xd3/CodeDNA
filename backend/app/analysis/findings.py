@@ -1,7 +1,6 @@
 """Static rule catalogue and scoring policy v1."""
 from dataclasses import asdict, dataclass
 
-
 # severity, category, explanation, review suggestion
 RULES = {
     "F401": ("low", "unused import", "Ruff found no reference to this imported name.",

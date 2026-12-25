@@ -1,9 +1,7 @@
-"""Minimal application entry point; analysis routes are intentionally not implemented."""
+"""FastAPI application entry point."""
 from fastapi import FastAPI
 
+from app.api.routes import router as api_router
+
 app = FastAPI(title="CodeDNA", version="0.1.0")
-
-
-@app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "stage": "scaffold"}
+app.include_router(api_router)

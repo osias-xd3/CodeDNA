@@ -29,7 +29,7 @@ def lint(source):
     try:
         diagnostics = json.loads(result.stdout)
         if not isinstance(diagnostics, list):
-            raise ValueError
+            raise TypeError
         findings = []
         for item in diagnostics:
             rule = item["code"]

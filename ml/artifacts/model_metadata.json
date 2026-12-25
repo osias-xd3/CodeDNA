@@ -875,7 +875,19 @@
     122
   ],
   "python": "3.14.10",
-  "status": "unavailable",
-  "selected": null,
-  "reason": "Training unavailable. Missing packages: scikit-learn, numpy, scipy, pandas, joblib, matplotlib, threadpoolctl"
+  "status": "trained",
+  "selected": "decision_tree",
+  "selected_parameters": {
+    "model__max_depth": 6,
+    "model__min_samples_leaf": 5
+  },
+  "versions": {
+    "scikit-learn": "1.10.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "joblib": "1.6.0",
+    "matplotlib": "3.11.2",
+    "threadpoolctl": "3.8.0"
+  }
 }

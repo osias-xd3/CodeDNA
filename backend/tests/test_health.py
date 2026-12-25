@@ -6,4 +6,4 @@ from app.main import app
 def test_health():
     response = TestClient(app).get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "stage": "scaffold"}
+    assert response.json() == {"status": "ok", "stage": "phase5"}

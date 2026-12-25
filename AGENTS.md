@@ -7,7 +7,7 @@ Build a one-day undergraduate MVP. Keep changes small and testable.
 - No authentication, database, LLM API, Docker, repository scanning, or automatic code rewriting/execution.
 - Never fabricate datasets, labels, trained artifacts, predictions, or evaluation metrics. Missing artifacts must be explicitly unavailable.
 - Health scores are documented heuristics, not model confidence. Long Method classification is supervised and function-level.
-- Load Joblib artifacts only from trusted local training output; never accept uploaded model files.
+- Load Joblib artifacts only from trusted local training output under `ml/artifacts/`; never accept uploaded model files.
 - Test parsing, line locations, API validation, scoring boundaries, missing-model behavior, and feature parity as these are implemented.
-- Run `python -m pytest` and `python -m ruff check backend` after backend changes; run `npm run build` in frontend after UI changes.
-- Current phase is scaffolding only. Do not implement planned features without a subsequent request.
+- Run `.venv-phase4/bin/python -m pytest backend/tests ml/tests -v` and `.venv-phase4/bin/python -m ruff check backend` after backend changes; run `npm run build` in frontend after UI changes.
+- Current phase: Phase 5 backend integration complete (`GET /api/health`, `POST /api/analyze`, `POST /api/compare`, `GET /api/evaluation`); frontend (Phase 6) is pending. Offline Long Method training artifacts live in `ml/artifacts/` with `live_validated: false` and `live_predictions_available: false`.

@@ -1,7 +1,7 @@
 import importlib.util
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
