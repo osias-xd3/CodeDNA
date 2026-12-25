@@ -1,21 +1,215 @@
 # CodeDNA
-Undergraduate ML semester project: Python code health analysis and refactoring recommendations.
 
-The static analysis engine, FastAPI backend (`GET /api/health`, `POST /api/analyze`, `POST /api/compare`, `GET /api/evaluation`), offline Long Method training artifacts (`ml/artifacts/`), and React frontend (Analyzer, Compare, Model Lab) are implemented. Live ML source predictions remain explicitly disabled (`live_validated: false`, `live_predictions_available: false`) pending extraction parity verification.
+**Python Code Health Analyzer, Refactoring Comparison Workbench & Offline Long Method ML Study**  
+Undergraduate Machine Learning Semester Project
 
-## Installation
-From the project root, using Python 3.11–3.14 (3.12/3.13 preferred for dependency compatibility) and Node 22.12+:
+CodeDNA combines deterministic static analysis (Python AST, Radon, and isolated Ruff) with a reproducible offline supervised machine learning experiment on the published **Python Long Method Smell Dataset** (Sandouka & Aljamaan, 2023). The application exposes a FastAPI backend and a dark-mode React workbench (**Analyzer**, **Compare**, and **Model Lab**).
+
+> **Important integrity boundary:** Static health scores (`static-v1`) are deterministic heuristics, **not** ML confidence scores. The Long Method classifier is trained and evaluated strictly on the published tabular CSV (`scope: "offline_table_only"`). Because the original dataset's source-slicing conventions and row-to-source links cannot be verified, **live ML predictions on submitted Python code are explicitly disabled** (`live_validated: false`, `live_predictions_available: false`).
+
+---
+
+## Problem Statement & Objectives
+
+Developers and students writing Python often introduce maintainability issues (unused code, redundant boolean branches, unreachable statements, overly complex functions) that are tedious to catch consistently by hand. Existing linters flag individual issues, while research papers train ML classifiers on software metrics — yet the two rarely sit in one transparent tool.
+
+**Objectives:**
+1. Analyze pasted or uploaded `.py` modules safely as text (never executing or importing submitted code) and return located findings, rule explanations, improvement suggestions, and a deterministic `static-v1` health score.
+2. Compare original and revised Python snapshots side-by-side using signed metric deltas, rule-level diffs, and qualified-name function matching.
+3. Reproducibly train, cross-validate, compare, and inspect supervised **Long Method** classifiers against simple baselines (`majority`, `loc_50`) using honest, non-leaking deduplication and stratified holdout evaluation.
+4. Clearly separate verified offline ML evaluation from live inference readiness, refusing to fabricate predictions or substitute length thresholds as ML.
+
+---
+
+## Core Features
+
+- **Analyzer (`POST /api/analyze`):** Line-numbered UTF-8 code editor, `.py` file upload (extension/UTF-8/100 KiB validation), built-in sample files (`redundant.py`, `complex.py`, `clean.py`, `invalid.py.txt`), SVG health-score gauge with penalty breakdown, LOC/function/class/complexity/MI readouts, jump-to-line findings list with severity filters, grouped recommendations, located syntax error reporting, partial-tool-failure handling, and explicit ML-unavailable notice.
+- **Compare (`POST /api/compare`):** Dual Before/After editors with `.py` uploads, built-in refactoring pairs, Swap/Reset/Clear controls, color-coded signed metric deltas (`—` when unavailable), severity deltas, rule-level resolved/introduced diff table, qualified-name function matching (`matched`, `added`, `removed`, `ambiguous`), and an explicit behavioral-equivalence disclaimer.
+- **Model Lab (`GET /api/evaluation`):** Real artifacts loaded directly from `ml/artifacts/` — dataset provenance, class distribution chart, segmented **Held-Out Test** vs **5-Fold CV Mean** toggle, Recharts model comparison chart and 4-decimal metrics table, interactive 2×2 confusion matrix, offline 19-feature schema, honest unavailable notice for feature importance, environment versions, and known limitations.
+- **API Status (`GET /api/health`):** Live connection badge in the header.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite 7, Tailwind CSS 4, Lucide React, Recharts 3 |
+| Backend | Python 3.11–3.14 (verified on 3.14.10), FastAPI, Uvicorn, Pydantic |
+| Static Analysis | Python `ast` & `tokenize`, Radon 6 (`cc_visit_ast`, `mi_visit`), Ruff (isolated stdin subprocess) |
+| Machine Learning | Scikit-learn, Pandas, NumPy, SciPy, Joblib, Matplotlib |
+| Testing & Lint | Pytest, HTTPX (`TestClient`), Ruff, Python `unittest` |
+
+---
+
+## System Architecture
+
+```text
+React + Vite Frontend (127.0.0.1:5173)
+  ├── AnalyzerPage   ──► POST /api/analyze
+  ├── ComparePage    ──► POST /api/compare
+  └── ModelLabPage   ──► GET  /api/evaluation
+  └── Header Health  ──► GET  /api/health
+           │ (Vite /api proxy)
+           ▼
+FastAPI Backend (127.0.0.1:8000)
+  ├── backend/app/api/        HTTP schemas, validation, comparison & route orchestration
+  ├── backend/app/analysis/   Pure AST/Radon/Ruff static engine (no FastAPI imports)
+  └── backend/app/ml/         Read-only loader for trusted local ml/artifacts/
+           │
+           ▼
+Offline ML Pipeline (ml/)
+  ├── data/raw/Python_LongMethodSmell_Dataset.csv  (ignored by Git; CC BY 4.0)
+  ├── ml/train.py                                  (reproducible CV + holdout pipeline)
+  └── ml/artifacts/                                (model.joblib, metrics.json, plots, schemas)
+```
+
+Design boundaries: no authentication, no database, no LLM API, no Docker, no repository scanning, and no automatic rewriting or execution of submitted code.
+
+---
+
+## Dataset Source, Citation & Feature Engineering
+
+- **Source:** Rana Sandouka and Hamoud Aljamaan (2023), *Python code smells detection using conventional machine learning models*, PeerJ Computer Science 9:e1370 ([doi:10.7717/peerj-cs.1370](https://doi.org/10.7717/peerj-cs.1370)).
+- **Deposit & License:** Zenodo v1 ([doi:10.5281/zenodo.7512516](https://zenodo.org/records/7512516)), **CC BY 4.0**. Retain attribution when sharing derivatives.
+- **File:** `data/raw/Python_LongMethodSmell_Dataset.csv` (85,896 bytes, excluded from Git via `.gitignore`; acquisition instructions in [ml/data/README.md](ml/data/README.md)).
+- **Integrity hashes:**
+  - MD5: `3d5df05e8ac70983d5f6bf95b4c53eb9`
+  - SHA-256: `686b26feefdbc001d0d2d43c9ee5ae476ed055501021511ac5a191572954b9a5`
+- **Counts:** 894 raw rows × 20 columns (0 missing/nonnumeric/nonfinite cells); 209 positive (23.38%) / 685 negative (76.62%).
+- **Target column (verbatim, trailing space):** `'Experince Based '` (`1` = Long Method, `0` = Non-smelly).
+- **Offline feature schema (`ml/offline_schema.json`, v1.0.0 — 19 numeric features):**
+  - 7 line metrics: `loc`, `lloc`, `scloc`, `comments`, `single_comments`, `multi_comments`, `blanks`
+  - 12 Halstead metrics: `h1`, `h2`, `n1`, `n2`, `vocabulary`, `length`, `calculated_length`, `volume`, `difficulty`, `effort`, `time`, `bugs`
+- **Preprocessing & leakage prevention:**
+  - Exact duplicate metric vectors collapsed prior to splitting (`894 → 816` unique rows; `78` excess rows removed, `0` label conflicts).
+  - Row order excluded (all positives precede all negatives in the raw CSV).
+  - `StandardScaler` fit inside each training fold only (for Logistic Regression).
+  - Live feature schema (`ml/feature_schema.json`, v0.1.0) remains `blocked_pending_extraction_evidence` with `ordered_features: []`.
+
+See [docs/DATASET_REPORT.md](docs/DATASET_REPORT.md) for the complete provenance audit.
+
+---
+
+## Machine Learning Algorithms & Actual Evaluation Results
+
+Run `.venv-phase4/bin/python -m ml.train` (seed `42`). The split reserves **163** holdout rows (`121` negative, `42` positive) and assigns **653** rows (`486` negative, `167` positive) to 5 stratified validation folds (`[131, 131, 131, 130, 130]`). Zero overlap between train and test partitions is verified automatically.
+
+- **Pre-registered selection rule:** highest 5-fold CV mean positive-class **F1**, then **MCC**, then search order.
+- **Selected model:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`, `model_version=1.0.0`).
+- **Training environment:** Python `3.14.10`, `scikit-learn 1.10.0`, `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `joblib 1.6.0`, `matplotlib 3.11.2`, `threadpoolctl 3.8.0`.
+
+### 5-Fold Training Cross-Validation (Mean ± Population SD)
+
+| Candidate | Accuracy | Precision | Recall | F1 | MCC |
+|---|---:|---:|---:|---:|---:|
+| `majority` (baseline) | 0.7443 ± 0.0032 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 |
+| `loc_50` (baseline) | 0.7887 ± 0.0116 | 0.5493 ± 0.0161 | 0.9761 ± 0.0119 | 0.7027 ± 0.0117 | 0.6139 ± 0.0137 |
+| `logistic_regression` | 0.9327 ± 0.0146 | 0.8343 ± 0.0377 | 0.9225 ± 0.0297 | 0.8755 ± 0.0250 | 0.8321 ± 0.0342 |
+| **`decision_tree` (selected)** | **0.9526 ± 0.0139** | **0.9104 ± 0.0313** | **0.9043 ± 0.0344** | **0.9070 ± 0.0277** | **0.8755 ± 0.0370** |
+| `random_forest` | 0.9510 ± 0.0091 | 0.8980 ± 0.0431 | 0.9162 ± 0.0349 | 0.9056 ± 0.0163 | 0.8739 ± 0.0224 |
+
+### Sealed Held-Out Test Set (`n = 163`, `[[TN, FP], [FN, TP]]`)
+
+| Candidate | Accuracy | Precision | Recall | F1 | MCC | Confusion Matrix |
+|---|---:|---:|---:|---:|---:|---|
+| `majority` (baseline) | 0.7423 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | `[[121, 0], [42, 0]]` |
+| `loc_50` (baseline) | 0.7914 | 0.5556 | 0.9524 | 0.7018 | 0.6059 | `[[89, 32], [2, 40]]` |
+| `logistic_regression` | 0.9448 | 0.8367 | 0.9762 | 0.9011 | 0.8680 | `[[113, 8], [1, 41]]` |
+| **`decision_tree` (selected by CV)** | **0.9448** | **0.9024** | **0.8810** | **0.8916** | **0.8546** | **`[[117, 4], [5, 37]]`** |
+| `random_forest` | 0.9632 | 0.9286 | 0.9286 | 0.9286 | 0.9038 | `[[118, 3], [3, 39]]` |
+
+*(Per the pre-registered CV selection rule, `decision_tree` is retained as `ml/artifacts/model.joblib`. `random_forest` achieved the highest holdout F1 and MCC; both are reported transparently.)*
+
+---
+
+## Static Analysis & Code Health Scoring (`static-v1`)
+
+Limits enforced before parsing: **100 KiB UTF-8**, **5,000 physical lines**, **800 tokens per logical line**, **25,000 AST nodes**, **AST depth 100**, and a **5-second Ruff timeout**. Ruff runs via stdin in isolated mode (`-I`, `--isolated`, `--no-cache`, `--no-fix`, `--ignore-noqa`) with no shell or project config discovery.
+
+| Rule ID | Source | Severity | Penalty | Description |
+|---|---|---|---:|---|
+| `F401`, `F841` | Ruff | Low | −5 | Unused import or local binding |
+| `SIM103`, `SIM210`, `SIM211` | Ruff | Low | −5 | Redundant boolean branch or conditional expression |
+| `C419` | Ruff | Low | −5 | Unnecessary comprehension in supported builtin |
+| `DNA001` | AST | Medium | −10 | Unreachable statement in same block after `return`/`raise` |
+| `DNA002` | Radon | High | −20 | Function cyclomatic complexity > 10 |
+| `PY-SYNTAX` | Python | High | N/A | Invalid syntax; `health_score` is `null` |
+
+Formula: `max(0, 100 - 5*low - 10*medium - 20*high)` after deduplicating by exact source span and `rule_id`. Maintainability Index (Radon) is informational (weight 0). Partial tool failures return `status: "partial"` with `health_score: null`.
+
+---
+
+## API Endpoints
+
+| Method & Path | Purpose |
+|---|---|
+| `GET /api/health` | Liveness check (`{"status": "ok", "stage": "phase5"}`) |
+| `POST /api/analyze` | Analyzes `{code, filename?}`; returns metrics, findings, `recommendations`, `model_status`, `live_predictions_available: false`, `predictions: []` (`422` on `InputError`; `200` with `status: "invalid"` on syntax error) |
+| `POST /api/compare` | Compares `{before, after, before_filename?, after_filename?}`; returns both snapshots, signed `deltas`, qualified-name `function_comparison`, and behavioral-equivalence note |
+| `GET /api/evaluation` | Returns real offline evaluation data and availability flags loaded from `ml/artifacts/` |
+
+Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`.
+
+---
+
+## Folder Structure
+
+```text
+CODEDNA/
+├── backend/
+│   ├── app/
+│   │   ├── analysis/       # engine.py, adapters.py, findings.py
+│   │   ├── api/            # routes.py, schemas.py, compare.py
+│   │   ├── ml/             # evaluation.py (read-only artifact loader)
+│   │   └── main.py         # FastAPI entry point
+│   └── tests/              # test_analysis.py, test_api.py, test_health.py
+├── frontend/
+│   ├── src/
+│   │   ├── api/client.js
+│   │   ├── components/     # CodeEditor, HealthGauge, NoticeBanner, SeverityBadge, StatCard
+│   │   ├── data/examples.js
+│   │   ├── pages/          # AnalyzerPage, ComparePage, ModelLabPage
+│   │   ├── utils/format.js
+│   │   ├── App.jsx
+│   │   └── index.css
+│   ├── package.json
+│   └── vite.config.js
+├── ml/
+│   ├── artifacts/          # model.joblib, metrics.json, model_metadata.json, plots, CSVs
+│   ├── data/README.md      # Reproducible dataset acquisition instructions
+│   ├── notebooks/long_method.ipynb
+│   ├── tests/              # test_experiment.py, test_long_method_release.py
+│   ├── experiment_data.py
+│   ├── feature_schema.json # Live schema (blocked)
+│   ├── offline_schema.json # Published CSV 19-feature schema
+│   ├── requirements-training.txt
+│   └── train.py
+├── examples/static/        # clean.py, complex.py, redundant.py, invalid.py.txt
+├── docs/                   # ARCHITECTURE, DATASET_REPORT, DESIGN, PROJECT_REPORT, etc.
+├── data/raw/               # Ignored raw CSV location (.gitkeep retained)
+├── pyproject.toml
+├── AGENTS.md
+└── README.md
+```
+
+---
+
+## Installation & Startup
+
+See [docs/INSTALLATION_GUIDE.md](docs/INSTALLATION_GUIDE.md) for full Linux & Windows instructions and troubleshooting.
+
+### Quick Start (Linux / macOS)
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv-phase4
+source .venv-phase4/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e '.[dev]'
-npm --prefix frontend install
+python -m pip install -e '.[dev]' matplotlib
+npm --prefix frontend ci
 ```
-If `venv`/`ensurepip` is missing, install your distribution's Python venv/pip packages first (Debian/Ubuntu: `sudo apt-get install python3-venv python3-pip`), or use a Python installation that includes them. System package installation may require administrator access.
 
-Run in separate terminals from the project root:
+Start backend and frontend in separate terminals from the repository root:
 
 ```bash
 .venv-phase4/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
@@ -25,37 +219,60 @@ Run in separate terminals from the project root:
 npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open the Vite URL printed in the terminal (normally http://127.0.0.1:5173). API docs: http://127.0.0.1:8000/docs. `/api` is proxied during development; production hosting is outside this scaffold.
+### Quick Start (Windows PowerShell)
 
-## Analyze a file as text
-
-With the backend dependencies installed, run this from the project root:
-
-```bash
-python -c 'import json, sys; from app.analysis import analyze; print(json.dumps(analyze(sys.stdin.read()), indent=2))' < examples/static/redundant.py
+```powershell
+py -3 -m venv .venv-phase4
+.\.venv-phase4\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]" matplotlib
+npm --prefix frontend ci
 ```
 
-See [the static rule and scoring policy](docs/ARCHITECTURE.md#static-analysis-engine) and
-[examples](examples/static/). Read the returned status before interpreting a score.
+Start in two PowerShell terminals:
 
-## Checks
+```powershell
+.\.venv-phase4\Scripts\python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+```powershell
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
+```
+
+Open **`http://127.0.0.1:5173`**.
+
+---
+
+## Testing & Verification Commands
+
 ```bash
 .venv-phase4/bin/python -m pytest backend/tests ml/tests -v
 .venv-phase4/bin/python -m ruff check backend
 npm --prefix frontend run build
 ```
 
-Dependency ranges are configured; dependency locks must be generated and retained after successful installation. Do not claim reproducible training until dependencies and real dataset provenance are recorded.
+Restore the raw dataset before running `ml/tests` or `ml.train` (see [ml/data/README.md](ml/data/README.md)).
 
-See [architecture](docs/ARCHITECTURE.md), [one-day plan](docs/PLAN.md), [design](docs/DESIGN.md) and [contributor instructions](AGENTS.md).
+---
 
-## Environment inspection
-Initial workspace had no application files. Available: Python 3.14.10, Node 26.15.1, npm 12.2.3. Python pip was absent; Python 3.12/3.13 were not found on PATH. The reserved `.git` directory was not a valid Git repository and was left untouched.
+## Documentation Index
 
-Verification completed: virtual environment creation (pip 26.2.2 available inside it), Python source syntax parsing, TOML/JSON parsing, required-file checks and Node syntax check of the Vite configuration passed. Dependency installation failed because this environment could not resolve pypi.org and registry.npmjs.org. Consequently Pytest, Ruff, the frontend build and browser/runtime verification have not run; dependency compatibility is not yet verified. No lockfiles were generated.
+- [Project Report](docs/PROJECT_REPORT.md)
+- [Installation Guide (Linux & Windows)](docs/INSTALLATION_GUIDE.md)
+- [5-Minute Demo Script](docs/DEMO_SCRIPT.md)
+- [Viva Preparation Q&A](docs/VIVA_PREPARATION.md)
+- [Test & Audit Report](docs/TEST_REPORT.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Product Design](docs/DESIGN.md)
+- [Dataset Provenance Report](docs/DATASET_REPORT.md)
+- [Offline ML Guide](ml/README.md)
 
-Frontend configuration follows the [Vite guide](https://vite.dev/guide/) and [Tailwind Vite integration](https://tailwindcss.com/docs/installation/using-vite).
+---
 
-## Phase 3 offline experiment
+## Known Limitations & Future Improvements
 
-The verified Long Method table, baseline validation results and training workflow are documented in [the ML guide](ml/README.md). The published metric schema is restricted to offline experiments.
+- **Live ML inference is disabled** until the authors' supplementary extraction script or row-to-source mapping is verified (or a new source-linked, human-labeled corpus is constructed).
+- **No project-level split:** the released CSV omits project/file identifiers, so the evaluation split is stratified by class only and cannot measure cross-project generalization.
+- **No exported feature importances** in the current `ml/artifacts/metrics.json`.
+- **Single-module static analysis** only; no cross-file/repository scanning or automated code rewriting.
+- **Future improvements:** inspect PeerJ supplement 1 for extraction parity, collect project-tagged datasets for GroupKFold validation, export permutation/tree feature importances, add code-splitting for the Recharts bundle (`750.75 kB`), migrate `TestClient` to `httpx2`, and add automated Playwright browser tests.

@@ -28,4 +28,6 @@ On successful training, `ml/artifacts/` contains the selected fitted pipeline in
 
 ## Current workspace run
 
-All five release and experiment checks passed. The script completed the baselines. Package installation was blocked by registry access. The three scikit-learn estimators, final comparison plots and held-out metrics remain unverified. Every notebook code cell was executed with local IPython in process because this environment denied Jupyter kernel socket binding. Its training and evaluation cells record the missing dependencies.
+All five release and experiment checks passed. `matplotlib 3.11.2` was installed in `.venv-phase4` (CPython `3.14.10`, `scikit-learn 1.10.0`, `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `joblib 1.6.0`), and `.venv-phase4/bin/python -m ml.train` completed cleanly, producing `model.joblib`, `metrics.json`, `model_metadata.json`, `comparison.csv`, `comparison.png`, and `confusion_matrix.png` in `ml/artifacts/`. Selected model by pre-registered 5-fold CV mean F1 (then MCC): `decision_tree` (`max_depth=6`, `min_samples_leaf=5`; CV F1 `0.9070`, MCC `0.8755`; holdout F1 `0.8916`, MCC `0.8546`). `live_validated` remains `false` because source-extraction parity is unverified.
+
+`ml/notebooks/long_method.ipynb` outputs were populated from the verified `.venv-phase4` run (cells 1–3 executed in-process; cells 4–5 populated from the saved `ml/artifacts/` outputs and PNG images because `jupyter`/`nbconvert` are not installed in `.venv-phase4`).
