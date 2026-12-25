@@ -60,5 +60,16 @@ export function fetchEvaluation(signal) {
   return request('/api/evaluation', { method: 'GET', signal });
 }
 
+export function fetchHoldoutExamples(signal) {
+  return request('/api/evaluation/examples', { method: 'GET', signal });
+}
+
+export function predictOfflineMetrics(features) {
+  return request('/api/evaluation/predict', {
+    method: 'POST',
+    body: JSON.stringify({ features }),
+  });
+}
+
 export const INPUT_BYTE_LIMIT = 102400;
 export const INPUT_LINE_LIMIT = 5000;

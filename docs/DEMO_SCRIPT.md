@@ -39,7 +39,11 @@
 3. Show the **Model Comparison** chart & table:
    - Start in **5-Fold CV Mean**: explain `majority` (`0.000` F1), `loc_50` (`0.7027` F1), and why **`decision_tree`** (`0.9070 ± 0.0277` F1, `0.8755 ± 0.0370` MCC) was selected by the pre-registered CV rule.
    - Toggle to **Held-Out Test (`n = 163`)**: show `decision_tree` (`0.8916` F1, `0.8546` MCC, `TN=117, FP=4, FN=5, TP=37`) and transparently note `random_forest` scored highest on the single holdout split (`0.9286` F1, `0.9038` MCC) without retroactively cherry-picking.
-4. Show the **19 offline features**, honest **Feature Importance unavailable** card, and **Known Dataset Limitations** (no project IDs, live schema blocked).
+4. Scroll to **ML Prediction Lab** (*“Metric-based ML classification demonstration.”*):
+   - Select an unmodified holdout example (`Example 1`, CSV line `219`, actual `0`) and click **Run Prediction** — show real `predict_proba` output matching the dataset label.
+   - Select **`Example 4` (CSV line `19`, actual `1`)** and click **Run Prediction** — point out the **real false negative** (`0 — Non-smelly` predicted, `14.3%` positive probability), proving the sample was not cherry-picked and that ML models make errors.
+   - Edit a feature value slightly and emphasize that the UI hides the ground-truth label for modified inputs and keeps `live_validated: false` / `live_predictions_available: false`.
+5. Show the **19 offline features**, honest **Feature Importance unavailable** card, and **Known Dataset Limitations** (no project IDs, live schema blocked, 894 published rows vs 1,000 described in the 2023 paper text).
 
 ## 4:40 – 5:00 | Closing Summary
 - Wrap up: *“All 38 automated backend and ML tests pass, Ruff passes cleanly, the production Vite build succeeds, and every metric comes directly from verified saved artifacts. Next steps would be obtaining source-linked extraction parity for live ML predictions and project-level GroupKFold evaluation.”*

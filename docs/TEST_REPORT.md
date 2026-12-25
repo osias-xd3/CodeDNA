@@ -137,6 +137,7 @@ Open `http://127.0.0.1:5173` in **Firefox** and verify:
   - [ ] Confirm the **Offline Only** badge, DOI link, SHA-256, `816` unique records, `653 / 163` split, and Recharts **Class Distribution** & **Model Comparison** charts render without clipping or overlapping labels.
   - [ ] Toggle between **Held-Out Test** and **5-Fold CV Mean**; confirm table values switch between holdout metrics and CV Mean ± SD.
   - [ ] Click rows and use the dropdown to switch the **Confusion Matrix** across candidates; confirm `decision_tree` matrix shows `TN=117, FP=4, FN=5, TP=37` (test mode).
+  - [ ] In **ML Prediction Lab** (*“Metric-based ML classification demonstration.”*), select Example 1 (CSV line 219, actual `0`) and run prediction → confirm `0 — Non-smelly` (`Matches label`). Select Example 4 (CSV line 19, actual `1`) and run prediction → confirm real false negative (`0 — Non-smelly`, `14.3%` positive probability, `Misclassified`). Edit any feature value → confirm ground-truth label is hidden.
   - [ ] Confirm **Feature Importance** shows the honest unavailable note and **Known Dataset Limitations** lists all 3 caveats.
 - [ ] **Responsive layouts (Firefox Responsive Design Mode, `Ctrl+Shift+M`):**
   - [ ] Desktop (`1440×900`): balanced 2-column split, equal margins, no horizontal page overflow.

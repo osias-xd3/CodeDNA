@@ -48,3 +48,9 @@ During Phase 7 QA, we loaded `ml/artifacts/model.joblib` directly with `joblib.l
 
 ### 14. What does the behavioral-equivalence warning in Compare mean?
 Static metrics measure structural properties (line count, complexity, unused names). Refactoring can improve every metric while accidentally changing edge-case runtime behavior — so passing static checks never replaces automated unit tests.
+
+### 15. Why does the downloaded Long Method CSV have 894 rows when the 2023 PeerJ paper says 1,000?
+Both official mirrors (Zenodo v1 and `hjamaan/PythonCodeSmellsDatasets`) host the exact same 85,896-byte CSV containing **894 rows** (`209` positive, `685` negative). The authors' later 2025 IJSEKE paper cites the same Zenodo record and reports `894` Long Method samples alongside `1,000` Large Class samples. Neither the PeerJ paper nor Zenodo metadata explains the 106-row difference; because `209 > 200` and our deduplication only removes `78` excess rows (`894 → 816`), it cannot be dismissed as simple duplicate removal.
+
+### 16. How does the interactive ML Prediction Lab work without claiming live Python inference?
+Model Lab loads 6 deterministically exported sealed holdout rows (`ml/artifacts/holdout_examples.json`, first 3 class-0 and first 3 class-1 sorted by CSV line number, including a real false negative at line 19). `POST /api/evaluation/predict` validates all 19 tabular features strictly (`StrictFloat | StrictInt`, exact key set, finite numbers) and executes the trusted `ml/artifacts/model.joblib` Decision Tree pipeline directly, returning real `predict` and `predict_proba` outputs with `demo_label: "Metric-based ML classification demonstration."`, `live_validated: false`, and `live_predictions_available: false`.

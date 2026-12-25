@@ -5,7 +5,13 @@ from fastapi.testclient import TestClient
 
 from app.analysis import adapters, engine
 from app.main import app
-from app.ml import get_evaluation, get_model_status
+from app.ml import (
+    ModelUnavailableError,
+    get_evaluation,
+    get_holdout_examples,
+    get_model_status,
+    predict_offline_metrics,
+)
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples/static"
 client = TestClient(app)
@@ -235,3 +241,80 @@ def test_evaluation_missing_and_baseline_states(tmp_path):
     assert no_joblib["available"] is False
     assert no_joblib["offline_model_available"] is False
     assert no_joblib["training_status"] == "missing_artifact"
+
+
+def test_evaluation_examples_and_offline_predict():
+    examples_resp = client.get("/api/evaluation/examples")
+    assert examples_resp.status_code == 200
+    payload = examples_resp.json()
+    assert payload["available"] is True
+    assert payload["scope"] == "offline_table_only"
+    assert payload["demo_label"] == "Metric-based ML classification demonstration."
+    assert payload["live_validated"] is False
+    assert payload["live_predictions_available"] is False
+    assert payload["license"] == "CC BY 4.0"
+    assert len(payload["examples"]) == 6
+    assert [ex["label"] for ex in payload["examples"]] == [0, 0, 0, 1, 1, 1]
+
+    first = payload["examples"][0]
+    pred_resp = client.post("/api/evaluation/predict", json={"features": first["features"]})
+    assert pred_resp.status_code == 200
+    body = pred_resp.json()
+    assert body["prediction"] == 0
+    assert body["label"] == "Non-smelly"
+    assert body["selected_model"] == "decision_tree"
+    assert body["scope"] == "offline_table_only"
+    assert body["demo_label"] == "Metric-based ML classification demonstration."
+    assert body["live_validated"] is False
+    assert body["live_predictions_available"] is False
+    assert abs(sum(body["probabilities"].values()) - 1.0) < 1e-5
+
+    # Reversed dict key order must produce identical output
+    reversed_features = dict(reversed(list(first["features"].items())))
+    rev_resp = client.post("/api/evaluation/predict", json={"features": reversed_features})
+    assert rev_resp.status_code == 200
+    assert rev_resp.json()["prediction"] == body["prediction"]
+    assert rev_resp.json()["probabilities"] == body["probabilities"]
+
+    # Confirm the real false negative in the un-cherry-picked holdout sample (CSV line 19)
+    line19 = next(ex for ex in payload["examples"] if ex["csv_line_number"] == 19)
+    assert line19["label"] == 1
+    fn_resp = client.post("/api/evaluation/predict", json={"features": line19["features"]})
+    assert fn_resp.status_code == 200
+    assert fn_resp.json()["prediction"] == 0
+
+
+def test_offline_predict_validation_and_unavailable(tmp_path, monkeypatch):
+    valid = get_holdout_examples()["examples"][0]["features"]
+
+    missing_key = dict(valid)
+    missing_key.pop("loc")
+    assert client.post("/api/evaluation/predict", json={"features": missing_key}).status_code == 422
+
+    extra_key = {**valid, "cyclomatic_complexity": 3.0}
+    assert client.post("/api/evaluation/predict", json={"features": extra_key}).status_code == 422
+
+    bad_bool = {**valid, "loc": True}
+    assert client.post("/api/evaluation/predict", json={"features": bad_bool}).status_code == 422
+
+    # Direct helper check for missing artifact & missing examples
+    missing_ex = get_holdout_examples(artifacts_dir=tmp_path / "missing")
+    assert missing_ex["available"] is False
+    assert missing_ex["examples"] == []
+
+    try:
+        predict_offline_metrics(valid, artifacts_dir=tmp_path / "missing")
+    except ModelUnavailableError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("Expected ModelUnavailableError")
+
+    # HTTP 503 when artifact unavailable
+    from app.api import routes
+
+    def _fail(_features):
+        raise ModelUnavailableError("Artifact missing.")
+
+    monkeypatch.setattr(routes, "predict_offline_metrics", _fail)
+    assert client.post("/api/evaluation/predict", json={"features": valid}).status_code == 503
+

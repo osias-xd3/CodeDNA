@@ -17,7 +17,13 @@ Rana Sandouka and Hamoud Aljamaan, 2023, Zenodo v1. Only the Long Method CSV was
 | After collapsing identical rows | 209 positive and 607 negative |
 | Identifiers | No project, path, qualified name, revision, source text or line span |
 
-The literal target header is `Experince Based ` (trailing space). The minority value 1 corresponds to smelly and 0 to non-smelly by the paper's stated minority class and sampling design. The CSV has no separate coding key. The authors describe expert PySmell labels joined by library and name. Their reported 200 positive and 800 negative examples and 18 metrics differ from this file's counts. The cause is unknown. Removing duplicates does not recover their distribution. [Paper, dataset building and Tables 1–2](https://peerj.com/articles/cs-1370.pdf)
+The literal target header is `Experince Based ` (trailing space). The minority value 1 corresponds to smelly and 0 to non-smelly by the paper's stated minority class and sampling design. The CSV has no separate coding key. The authors describe expert PySmell labels joined by library and name. Their reported 200 positive and 800 negative examples and 18 metrics differ from this file's counts. Removing duplicates does not recover their distribution. [Paper, dataset building and Tables 1–2](https://peerj.com/articles/cs-1370.pdf)
+
+### Investigation of 894 vs. 1,000 rows
+
+- Both official mirrors host the **exact same 85,896-byte Long Method release**: Zenodo v1 (`doi:10.5281/zenodo.7512516`) and the author's GitHub repository (`hjamaan/PythonCodeSmellsDatasets`, `Datasets/LongMethod/Python_LongMethodSmell_Dataset.csv`). Both contain **894 data rows** (`209` positive, `685` negative).
+- The authors' subsequent paper in *IJSEKE* (*Enhancing Python Code Smell Detection with Heterogeneous Ensembles*, 2025) cites the **same Zenodo record** (`zenodo.org/records/7512516`) and reports **`Long Method` as 894 samples** and **`Large Class` as 1,000 samples**.
+- Neither the 2023 PeerJ article nor the Zenodo metadata explicitly documents *why* 894 rows were published instead of the paper's stated 1,000 (200/800) target. The `106`-row gap cannot be explained by our duplicate removal (`78` excess rows, `894 → 816`), and the released positive count (`209`) exceeds the paper's `200`, ruling out simple dropping of negative rows. The authoritative published Long Method file therefore has **894** raw rows (`816` unique vectors after deduplication).
 
 ## Metric compatibility
 

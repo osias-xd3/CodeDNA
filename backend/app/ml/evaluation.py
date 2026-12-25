@@ -1,11 +1,21 @@
-"""Read-only loader for trusted local ML artifacts under ml/artifacts/."""
+"""Read-only loader and offline inference helper for trusted local artifacts in ml/artifacts/."""
 import json
+import math
 from pathlib import Path
 from typing import Any
+
+import joblib
+import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACTS_DIR = REPO_ROOT / "ml" / "artifacts"
 DEFAULT_LIVE_SCHEMA_PATH = REPO_ROOT / "ml" / "feature_schema.json"
+
+OFFLINE_DEMO_LABEL = "Metric-based ML classification demonstration."
+
+
+class ModelUnavailableError(RuntimeError):
+    """Raised when trusted local model artifacts are missing or unreadable."""
 
 _EXPECTED_ARTIFACTS = (
     "model.joblib",
@@ -17,6 +27,7 @@ _EXPECTED_ARTIFACTS = (
     "comparison.csv",
     "comparison.png",
     "confusion_matrix.png",
+    "holdout_examples.json",
 )
 
 
@@ -192,4 +203,107 @@ def get_evaluation(
         "cv": _summarize_cv(metrics.get("cv")),
         "test": test_metrics if has_test_eval else None,
         "artifacts_directory": "ml/artifacts",
+    }
+
+
+def get_holdout_examples(
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+) -> dict[str, Any]:
+    """Return reproducibly exported sealed holdout examples for offline demo use."""
+    payload = _read_json(artifacts_dir / "holdout_examples.json")
+    if payload is None or not isinstance(payload.get("examples"), list):
+        return {
+            "available": False,
+            "scope": "offline_table_only",
+            "demo_label": OFFLINE_DEMO_LABEL,
+            "live_validated": False,
+            "live_predictions_available": False,
+            "examples": [],
+            "reason": "Holdout demo examples are unavailable in ml/artifacts/.",
+        }
+    return {
+        **payload,
+        "available": True,
+        "scope": "offline_table_only",
+        "demo_label": OFFLINE_DEMO_LABEL,
+        "live_validated": False,
+        "live_predictions_available": False,
+    }
+
+
+def predict_offline_metrics(
+    features: dict[str, Any],
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+) -> dict[str, Any]:
+    """Run the trusted offline Decision Tree pipeline on ordered tabular features."""
+    model_path = artifacts_dir / "model.joblib"
+    metadata = _read_json(artifacts_dir / "model_metadata.json")
+    schema = _read_json(artifacts_dir / "feature_schema.json")
+    if (
+        not model_path.is_file()
+        or metadata is None
+        or metadata.get("status") != "trained"
+        or schema is None
+    ):
+        raise ModelUnavailableError(
+            "Offline trained model artifact or feature schema is unavailable in ml/artifacts/."
+        )
+
+    ordered_features = schema.get("ordered_features")
+    if not isinstance(ordered_features, list) or not ordered_features:
+        raise ModelUnavailableError("Offline feature schema does not define ordered features.")
+
+    if not isinstance(features, dict):
+        raise TypeError("Features must be an object mapping feature names to numbers.")
+
+    expected = set(ordered_features)
+    provided = set(features.keys())
+    missing = [name for name in ordered_features if name not in provided]
+    extra = sorted(provided - expected)
+    if missing or extra:
+        parts = []
+        if missing:
+            parts.append(f"missing features: {', '.join(missing)}")
+        if extra:
+            parts.append(f"unexpected features: {', '.join(extra)}")
+        raise ValueError("Invalid offline feature set (" + "; ".join(parts) + ").")
+
+    ordered_values: list[float] = []
+    for name in ordered_features:
+        raw = features[name]
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise TypeError(f"Feature '{name}' must be a finite number.")
+        val = float(raw)
+        if not math.isfinite(val):
+            raise ValueError(f"Feature '{name}' must be a finite number.")
+        ordered_values.append(val)
+
+    try:
+        pipeline = joblib.load(model_path)
+    except Exception as exc:  # pragma: no cover - defensive artifact guard
+        raise ModelUnavailableError("Failed to load trusted offline model artifact.") from exc
+
+    frame = pd.DataFrame([ordered_values], columns=ordered_features)
+    if hasattr(pipeline, "feature_names_in_") and list(pipeline.feature_names_in_) != ordered_features:
+        raise ModelUnavailableError("Loaded model feature order does not match offline schema.")
+
+    prediction = int(pipeline.predict(frame)[0])
+    probabilities: dict[str, float] | None = None
+    if hasattr(pipeline, "predict_proba"):
+        probs = pipeline.predict_proba(frame)[0]
+        classes = list(getattr(pipeline, "classes_", [0, 1]))
+        probabilities = {str(int(cls)): round(float(prob), 6) for cls, prob in zip(classes, probs, strict=True)}
+
+    return {
+        "prediction": prediction,
+        "label": "Long Method" if prediction == 1 else "Non-smelly",
+        "probabilities": probabilities,
+        "model_version": metadata.get("model_version"),
+        "selected_model": metadata.get("selected"),
+        "feature_schema_version": schema.get("version"),
+        "ordered_features": ordered_features,
+        "scope": "offline_table_only",
+        "demo_label": OFFLINE_DEMO_LABEL,
+        "live_validated": False,
+        "live_predictions_available": False,
     }

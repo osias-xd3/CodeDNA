@@ -1,5 +1,5 @@
 """Request validation schemas for CodeDNA HTTP endpoints."""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
 
 class AnalyzeRequest(BaseModel):
@@ -16,3 +16,10 @@ class CompareRequest(BaseModel):
     after: str = Field(..., description="Updated Python module source text.")
     before_filename: str | None = Field(default=None, max_length=255)
     after_filename: str | None = Field(default=None, max_length=255)
+
+
+class OfflinePredictRequest(BaseModel):
+    features: dict[str, StrictFloat | StrictInt] = Field(
+        ...,
+        description="Exact 19 offline tabular features from ml/offline_schema.json.",
+    )

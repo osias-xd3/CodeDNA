@@ -32,9 +32,9 @@ Students and developers often rely on ad hoc code reviews to spot unused imports
    - Custom AST rules: `DNA001` (same-block unreachable statement after `return`/`raise`) and `DNA002` (CC > 10).
    - `static-v1` scoring: starts at `100`, deduplicates by `(start_line, start_column, end_line, end_column, rule_id)`, subtracts `5` (low), `10` (medium), `20` (high), floor `0`. Returns `null` score on syntax error (`invalid`) or tool failure (`partial`).
 2. **Backend API & ML Loader (`backend/app/api/`, `backend/app/ml/`):**
-   - FastAPI serves `GET /api/health`, `POST /api/analyze`, `POST /api/compare`, and `GET /api/evaluation`.
+   - FastAPI serves `GET /api/health`, `POST /api/analyze`, `POST /api/compare`, `GET /api/evaluation`, `GET /api/evaluation/examples`, and `POST /api/evaluation/predict` (offline tabular demonstration only, keeping `live_validated: false` and `live_predictions_available: false`).
    - Filenames are sanitized to basenames for display only and never opened on disk.
-   - `backend/app/ml/evaluation.py` reads trusted local artifacts exclusively from `ml/artifacts/` and checks `ml/feature_schema.json` before permitting live predictions.
+   - `backend/app/ml/evaluation.py` reads trusted local artifacts exclusively from `ml/artifacts/` and validates exact 19-feature order and strict numeric types before running `model.joblib`.
 3. **Frontend Workbench (`frontend/src/`):**
    - Built with React 19, Vite 7, Tailwind CSS 4, Lucide React, and Recharts 3.
    - Dark developer-tool design system (`#0B0F19` canvas, `#131A29` surface, `#263247` border, `#22D3EE` cyan accent, Inter + JetBrains Mono).

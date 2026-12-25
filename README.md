@@ -76,7 +76,7 @@ Design boundaries: no authentication, no database, no LLM API, no Docker, no rep
 - **Integrity hashes:**
   - MD5: `3d5df05e8ac70983d5f6bf95b4c53eb9`
   - SHA-256: `686b26feefdbc001d0d2d43c9ee5ae476ed055501021511ac5a191572954b9a5`
-- **Counts:** 894 raw rows × 20 columns (0 missing/nonnumeric/nonfinite cells); 209 positive (23.38%) / 685 negative (76.62%).
+- **Counts:** 894 raw rows × 20 columns (0 missing/nonnumeric/nonfinite cells); 209 positive (23.38%) / 685 negative (76.62%). *(Note: although the 2023 PeerJ article text describes 1,000 samples / 200 positive, both official mirrors — Zenodo v1 and `hjamaan/PythonCodeSmellsDatasets` — host the identical 85,896-byte, 894-row CSV, and the authors' 2025 IJSEKE paper likewise reports 894 Long Method samples. The reason for the 106-row difference is not documented in the paper or Zenodo metadata; see [docs/DATASET_REPORT.md](docs/DATASET_REPORT.md).)*
 - **Target column (verbatim, trailing space):** `'Experince Based '` (`1` = Long Method, `0` = Non-smelly).
 - **Offline feature schema (`ml/offline_schema.json`, v1.0.0 — 19 numeric features):**
   - 7 line metrics: `loc`, `lloc`, `scloc`, `comments`, `single_comments`, `multi_comments`, `blanks`
@@ -148,6 +148,8 @@ Formula: `max(0, 100 - 5*low - 10*medium - 20*high)` after deduplicating by exac
 | `POST /api/analyze` | Analyzes `{code, filename?}`; returns metrics, findings, `recommendations`, `model_status`, `live_predictions_available: false`, `predictions: []` (`422` on `InputError`; `200` with `status: "invalid"` on syntax error) |
 | `POST /api/compare` | Compares `{before, after, before_filename?, after_filename?}`; returns both snapshots, signed `deltas`, qualified-name `function_comparison`, and behavioral-equivalence note |
 | `GET /api/evaluation` | Returns real offline evaluation data and availability flags loaded from `ml/artifacts/` |
+| `GET /api/evaluation/examples` | Returns 6 deterministically exported sealed holdout rows (`ml/artifacts/holdout_examples.json`, CC BY 4.0) |
+| `POST /api/evaluation/predict` | Runs the fitted offline Decision Tree pipeline on exact 19 numeric tabular features (**"Metric-based ML classification demonstration."**; `live_validated: false`, `live_predictions_available: false`) |
 
 Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`.
 

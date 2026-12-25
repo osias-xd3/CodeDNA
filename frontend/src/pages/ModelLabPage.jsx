@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { fetchEvaluation } from '../api/client.js';
 import NoticeBanner from '../components/NoticeBanner.jsx';
+import PredictionLab from '../components/PredictionLab.jsx';
 import StatCard from '../components/StatCard.jsx';
 import {
   classDistributionFromMatrix,
@@ -626,6 +627,9 @@ export default function ModelLabPage() {
           )}
         </section>
       </div>
+
+      {/* Interactive ML Prediction Lab (offline tabular demo only) */}
+      <PredictionLab offlineModelAvailable={Boolean(data.offline_model_available)} />
 
       {/* Dataset, Feature Schema, Feature Importance & Limitations */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
