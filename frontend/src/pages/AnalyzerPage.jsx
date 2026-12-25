@@ -346,6 +346,7 @@ export default function AnalyzerPage({ onOpenModelLab }) {
                 <StatCard
                   label="Max Complexity"
                   value={maxCc ?? '—'}
+                  valueTone={maxCc !== null && maxCc > 10 ? 'negative' : 'default'}
                   sublabel={maxCc !== null && maxCc > 10 ? 'Exceeds CC > 10' : 'Radon cyclomatic'}
                 />
                 <StatCard

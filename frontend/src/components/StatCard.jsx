@@ -1,8 +1,22 @@
-export default function StatCard({ label, value, sublabel = null, delta = null, deltaTone = 'neutral' }) {
+export default function StatCard({
+  label,
+  value,
+  sublabel = null,
+  delta = null,
+  deltaTone = 'neutral',
+  valueTone = 'default',
+}) {
   const deltaClasses = {
     positive: 'text-success bg-success-dim border-success/30',
     negative: 'text-critical bg-critical-dim border-critical/30',
     neutral: 'text-ink-muted bg-surface-inset border-border',
+  };
+  const valueClasses = {
+    default: 'text-ink',
+    positive: 'text-success',
+    negative: 'text-critical',
+    warning: 'text-warning',
+    neutral: 'text-ink-muted',
   };
 
   return (
@@ -11,7 +25,11 @@ export default function StatCard({ label, value, sublabel = null, delta = null, 
         {label}
       </p>
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        <span className="font-mono text-xl font-semibold tabular-nums text-ink truncate">
+        <span
+          className={`font-mono text-xl font-semibold tabular-nums truncate ${
+            valueClasses[valueTone] || valueClasses.default
+          }`}
+        >
           {value}
         </span>
         {delta !== null && (

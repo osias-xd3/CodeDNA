@@ -373,8 +373,16 @@ export default function ComparePage() {
                       {data.status}
                     </span>{' '}
                     · {data.lines_of_code} LOC ·{' '}
-                    {data.findings ? `${data.findings.length} findings` : '—'}
+                    {data.findings
+                      ? `${data.findings.length} ${data.findings.length === 1 ? 'finding' : 'findings'}`
+                      : '—'}
                   </p>
+                  {data.status === 'invalid' && data.findings?.[0] && (
+                    <p className="font-mono text-[11px] text-critical">
+                      L{data.findings[0].start_line}:{data.findings[0].start_column}{' '}
+                      {data.findings[0].description}
+                    </p>
+                  )}
                 </div>
                 <div className="text-right font-mono tabular-nums">
                   <span className="text-2xl font-semibold text-ink">
@@ -395,7 +403,7 @@ export default function ComparePage() {
               <StatCard
                 label="Health Score Δ"
                 value={formatSignedDelta(comparison.deltas.health_score)}
-                deltaTone={scoreDeltaTone(comparison.deltas.health_score)}
+                valueTone={scoreDeltaTone(comparison.deltas.health_score)}
                 sublabel={
                   comparison.deltas.health_score === null ? 'Unavailable' : 'Higher is healthier'
                 }
@@ -403,7 +411,7 @@ export default function ComparePage() {
               <StatCard
                 label="Findings Δ"
                 value={formatSignedDelta(comparison.deltas.finding_count)}
-                deltaTone={scoreDeltaTone(comparison.deltas.finding_count, true)}
+                valueTone={scoreDeltaTone(comparison.deltas.finding_count, true)}
                 sublabel={
                   comparison.deltas.finding_count === null ? 'Unavailable' : 'Lower is fewer'
                 }
@@ -411,23 +419,25 @@ export default function ComparePage() {
               <StatCard
                 label="Max CC Δ"
                 value={formatSignedDelta(maxCcDelta)}
-                deltaTone={scoreDeltaTone(maxCcDelta, true)}
+                valueTone={scoreDeltaTone(maxCcDelta, true)}
                 sublabel={maxCcDelta === null ? 'Unavailable' : 'Cyclomatic max'}
               />
               <StatCard
                 label="Lines of Code Δ"
                 value={formatSignedDelta(comparison.deltas.lines_of_code)}
+                valueTone="neutral"
                 sublabel="Physical LOC"
               />
               <StatCard
                 label="Functions Δ"
                 value={formatSignedDelta(comparison.deltas.function_count)}
+                valueTone="neutral"
                 sublabel="Total defs"
               />
               <StatCard
                 label="Maintainability Δ"
                 value={formatSignedDelta(comparison.deltas.maintainability_index, 2)}
-                deltaTone={scoreDeltaTone(comparison.deltas.maintainability_index)}
+                valueTone={scoreDeltaTone(comparison.deltas.maintainability_index)}
                 sublabel={
                   comparison.deltas.maintainability_index === null ? 'Unavailable' : 'Radon MI'
                 }

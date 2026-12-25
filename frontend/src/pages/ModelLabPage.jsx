@@ -182,7 +182,7 @@ export default function ModelLabPage() {
     );
   }
 
-  if (!data || (!data.available && !data.cv)) {
+  if (!data || (!data.available && Object.keys(data.cv || {}).length === 0)) {
     return (
       <div className="space-y-4">
         <NoticeBanner
@@ -423,13 +423,14 @@ export default function ModelLabPage() {
                 const m =
                   viewMode === 'test' && data.test ? data.test[key] : data.cv?.[key]?.mean;
                 const sd = viewMode === 'cv' ? data.cv?.[key]?.sd : null;
+                const isMatrixActive = matrixCandidate === key;
                 return (
                   <tr
                     key={key}
                     onClick={() => setMatrixCandidate(key)}
                     className={`cursor-pointer transition-colors hover:bg-surface-raised ${
                       isSelected ? 'bg-accent-dim/25' : ''
-                    }`}
+                    } ${isMatrixActive ? 'ring-1 ring-inset ring-accent/40' : ''}`}
                   >
                     <td className="px-4 py-2.5 font-sans">
                       <div className="flex flex-wrap items-center gap-2">
