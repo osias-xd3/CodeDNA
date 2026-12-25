@@ -1,7 +1,7 @@
 # Phase 7 Test & Audit Report
 
 **Date:** 2026-12-25  
-**Baseline commits:** `d9f9fe9` (initial snapshot), `8e9b113` (Phase 5 backend/ML), `80b43f5` (Phase 6 frontend)  
+**Baseline commits:** `d9f9fe9` (initial snapshot), `8e9b113` (Phase 5 backend/ML), `80b43f5` (Phase 6 frontend), `a456b8a` (Phase 7 QA), `95bbfa3` (Phase 8 docs), `763669c` (offline ML Prediction Lab)  
 **Environment:** Arch Linux, CPython `3.14.10` (`.venv-phase4`), Node `v26.15.1`, npm `12.2.3`, Ruff `0.17.8`, Radon `6.0.1`, Vite `7.3.8`
 
 ---
@@ -10,15 +10,15 @@
 
 | Check | Command | Result |
 |---|---|---|
-| Backend & ML tests | `.venv-phase4/bin/python -m pytest backend/tests ml/tests -v` | **38 passed, 0 failed, 0 skipped, 1 warning** (`0.82s`) |
-| Backend lint | `.venv-phase4/bin/python -m ruff check backend` | **All checks passed!** |
-| Frontend build | `npm --prefix frontend run build` | **Passed** (`2238` modules, `3.63s`; `index-C_uIddg7.css` 32.08 kB, `index-Ddpru7cz.js` 750.75 kB) |
+| Backend & ML tests | `.venv-phase4/bin/python -m pytest backend/tests ml/tests -v` | **40 passed, 0 failed, 0 skipped, 1 warning** (`1.92s`) |
+| Backend & ML export lint | `.venv-phase4/bin/python -m ruff check backend ml/export_holdout_examples.py` | **All checks passed!** |
+| Frontend build | `npm --prefix frontend run build` | **Passed** (`2239` modules, `3.75s`; `index-Cw-iOfyp.css` 32.90 kB, `index-DdFGdgwH.js` 760.99 kB) |
 | Frontend helper unit checks | Node assertions on `frontend/src/utils/format.js` | **Passed** (`formatMetric`, `formatSignedDelta`, `maxComplexity`, `sumConfusionMatrices`, `classDistributionFromMatrix`, `physicalLineCount`) |
 | Saved model replay | `joblib.load("ml/artifacts/model.joblib")` on sealed 163-row holdout | **Exact match** with `ml/artifacts/metrics.json` and `ml/artifacts/model_metadata.json` |
 
 Non-blocking warnings:
 - `StarletteDeprecationWarning` from `fastapi/testclient.py:1` (`httpx` deprecated in favor of `httpx2`).
-- Vite single-chunk size warning (`750.75 kB > 500 kB`, primarily Recharts).
+- Vite single-chunk size warning (`760.99 kB > 500 kB`, primarily Recharts).
 - `npm` `allowScripts` notice for `esbuild@0.28.2` postinstall script (Vite builds and serves cleanly via prebuilt Linux binary; protections were left enabled).
 
 ---
@@ -46,6 +46,8 @@ Tested live Uvicorn (`127.0.0.1:8000`) + Vite dev proxy (`127.0.0.1:5173/api/*`)
 | `POST /api/compare` (`redundant.py` → `clean.py`) | 200 | Anti-symmetric deltas verified (`delta(A,B) == -delta(B,A)`) | Pass |
 | `POST /api/compare` (duplicate names / syntax error / empty) | 200 / 422 | Ambiguous names disclosed; syntax delta `null`; empty returns labeled 422 | Pass (pytest) |
 | `GET /api/evaluation` | 200 | `available=true`, `status="offline_table_only"`, `selected_model="decision_tree"`, `live_validated=false`, `live_predictions_available=false`, `live_ordered_features=[]` | Pass |
+| `GET /api/evaluation/examples` (port `8011`) | 200 | 6 deterministic holdout rows (`CC BY 4.0`), `live_validated=false`, `live_predictions_available=false` | Pass |
+| `POST /api/evaluation/predict` (port `8011`) | 200 / 422 | All 6 holdout rows returned real Decision Tree predictions/probabilities (including real false negative at CSV line `19`); reversed key order identical; `bool` rejected `422`; missing artifact returns `503` (pytest) | Pass |
 | Partial Ruff failure & missing `ml/artifacts/` | 200 | `status="partial"` preserves AST findings; missing model does not break static analysis | Pass (pytest) |
 | Code execution safety | 200 | Submitted marker-file code is never executed or imported | Pass (pytest) |
 
@@ -102,7 +104,7 @@ Verified directly against `ml/artifacts/model.joblib`, `ml/artifacts/metrics.jso
 - **Live ML predictions disabled:** Cannot verify original Radon version/AST slicing conventions against the Zenodo CSV (no source-row links or public extraction script found).
 - **No project-level holdout split:** CSV lacks project/file/source identifiers; split is stratified by class only.
 - **Feature importance unavailable:** Not exported in `ml/artifacts/metrics.json`; UI honestly states it is unavailable.
-- **Minor non-blocking warnings:** Vite 750 kB chunk warning (Recharts), Starlette `httpx2` deprecation warning, and `esbuild` `allowScripts` npm notice.
+- **Minor non-blocking warnings:** Vite 760.99 kB chunk warning (Recharts), Starlette `httpx2` deprecation warning, and `esbuild` `allowScripts` npm notice.
 
 ---
 

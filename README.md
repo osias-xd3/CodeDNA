@@ -5,7 +5,14 @@ Undergraduate Machine Learning Semester Project
 
 CodeDNA combines deterministic static analysis (Python AST, Radon, and isolated Ruff) with a reproducible offline supervised machine learning experiment on the published **Python Long Method Smell Dataset** (Sandouka & Aljamaan, 2023). The application exposes a FastAPI backend and a dark-mode React workbench (**Analyzer**, **Compare**, and **Model Lab**).
 
-> **Important integrity boundary:** Static health scores (`static-v1`) are deterministic heuristics, **not** ML confidence scores. The Long Method classifier is trained and evaluated strictly on the published tabular CSV (`scope: "offline_table_only"`). Because the original dataset's source-slicing conventions and row-to-source links cannot be verified, **live ML predictions on submitted Python code are explicitly disabled** (`live_validated: false`, `live_predictions_available: false`).
+> **Important integrity boundary — four distinct modes:**
+>
+> | Mode | Status | Details |
+> |---|---|---|
+> | Live static source-code analysis | **Available** | AST, Radon, and isolated Ruff analyze pasted/uploaded `.py` text and compute the deterministic `static-v1` heuristic score (never ML confidence). |
+> | Offline supervised ML evaluation | **Available** | Reproducible CV and held-out test metrics from `ml/artifacts/` on the published Zenodo CSV (`scope: "offline_table_only"`). |
+> | Interactive classification of numerical dataset features | **Available** | **ML Prediction Lab** in Model Lab runs `ml/artifacts/model.joblib` on 6 sealed holdout rows or edited 19-feature vectors (*“Metric-based ML classification demonstration.”*). |
+> | Live source-code ML inference | **Unavailable** | Explicitly disabled (`live_validated: false`, `live_predictions_available: false`) because live AST extraction parity with the published CSV cannot be verified. |
 
 ---
 
@@ -25,7 +32,7 @@ Developers and students writing Python often introduce maintainability issues (u
 
 - **Analyzer (`POST /api/analyze`):** Line-numbered UTF-8 code editor, `.py` file upload (extension/UTF-8/100 KiB validation), built-in sample files (`redundant.py`, `complex.py`, `clean.py`, `invalid.py.txt`), SVG health-score gauge with penalty breakdown, LOC/function/class/complexity/MI readouts, jump-to-line findings list with severity filters, grouped recommendations, located syntax error reporting, partial-tool-failure handling, and explicit ML-unavailable notice.
 - **Compare (`POST /api/compare`):** Dual Before/After editors with `.py` uploads, built-in refactoring pairs, Swap/Reset/Clear controls, color-coded signed metric deltas (`—` when unavailable), severity deltas, rule-level resolved/introduced diff table, qualified-name function matching (`matched`, `added`, `removed`, `ambiguous`), and an explicit behavioral-equivalence disclaimer.
-- **Model Lab (`GET /api/evaluation`):** Real artifacts loaded directly from `ml/artifacts/` — dataset provenance, class distribution chart, segmented **Held-Out Test** vs **5-Fold CV Mean** toggle, Recharts model comparison chart and 4-decimal metrics table, interactive 2×2 confusion matrix, offline 19-feature schema, honest unavailable notice for feature importance, environment versions, and known limitations.
+- **Model Lab (`GET /api/evaluation`, `GET /api/evaluation/examples`, `POST /api/evaluation/predict`):** Real artifacts loaded directly from `ml/artifacts/` — dataset provenance, class distribution chart, segmented **Held-Out Test** vs **5-Fold CV Mean** toggle, Recharts model comparison chart and 4-decimal metrics table, interactive 2×2 confusion matrix, offline 19-feature schema, honest unavailable notice for feature importance, environment versions, known limitations, and the interactive **ML Prediction Lab** (*“Metric-based ML classification demonstration.”*) over 6 deterministic sealed holdout rows (`ml/artifacts/holdout_examples.json`).
 - **API Status (`GET /api/health`):** Live connection badge in the header.
 
 ---
@@ -277,4 +284,4 @@ Restore the raw dataset before running `ml/tests` or `ml.train` (see [ml/data/RE
 - **No project-level split:** the released CSV omits project/file identifiers, so the evaluation split is stratified by class only and cannot measure cross-project generalization.
 - **No exported feature importances** in the current `ml/artifacts/metrics.json`.
 - **Single-module static analysis** only; no cross-file/repository scanning or automated code rewriting.
-- **Future improvements:** inspect PeerJ supplement 1 for extraction parity, collect project-tagged datasets for GroupKFold validation, export permutation/tree feature importances, add code-splitting for the Recharts bundle (`750.75 kB`), migrate `TestClient` to `httpx2`, and add automated Playwright browser tests.
+- **Future improvements:** inspect PeerJ supplement 1 for extraction parity, collect project-tagged datasets for GroupKFold validation, export permutation/tree feature importances, add code-splitting for the Recharts bundle (`760.99 kB`), migrate `TestClient` to `httpx2`, and add automated Playwright browser tests.

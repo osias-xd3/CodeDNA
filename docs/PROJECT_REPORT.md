@@ -19,6 +19,15 @@ Students and developers often rely on ad hoc code reviews to spot unused imports
 - **In scope:** Single-module Python text input and `.py` upload, safe static analysis, deterministic health scoring, side-by-side before/after comparison, reproducible offline Long Method ML training/evaluation, and an interactive React dashboard.
 - **Explicitly out of scope:** Code execution/importing, database persistence, authentication, LLM APIs, Docker deployment, full-repository scanning, automatic code rewriting, and unverified live ML predictions.
 
+### Four-Mode System Separation
+
+| Mode | Status | Boundary |
+|---|---|---|
+| Live static source-code analysis | Available | Runs AST, Radon, and isolated Ruff on submitted `.py` text; returns `static-v1` heuristic score (not ML confidence). |
+| Offline supervised ML evaluation | Available | Reports 5-fold CV and sealed holdout metrics loaded from `ml/artifacts/` (`scope: "offline_table_only"`). |
+| Interactive classification of numerical dataset features | Available | **ML Prediction Lab** runs `ml/artifacts/model.joblib` on 6 deterministically exported holdout rows (`ml/artifacts/holdout_examples.json`, CC BY 4.0) or user-edited 19-feature numeric vectors (*“Metric-based ML classification demonstration.”*). |
+| Live source-code ML inference | Unavailable | Blocked (`live_validated: false`, `live_predictions_available: false`) until extraction parity with the published CSV is established. |
+
 ---
 
 ## 3. System Architecture & Safety Design
@@ -47,7 +56,7 @@ Students and developers often rely on ad hoc code reviews to spot unused imports
 - **Citation:** Sandouka, R., & Aljamaan, H. (2023). *Python code smells detection using conventional machine learning models*. PeerJ Computer Science, 9:e1370. Zenodo v1: `https://doi.org/10.5281/zenodo.7512516` (CC BY 4.0).
 - **Local Verification:** 85,896 bytes, ASCII CSV with CRLF line endings; MD5 `3d5df05e8ac70983d5f6bf95b4c53eb9`; SHA-256 `686b26feefdbc001d0d2d43c9ee5ae476ed055501021511ac5a191572954b9a5`.
 - **Integrity Checks (`ml/tests/test_long_method_release.py`):**
-  - 894 rows × 20 columns (19 numeric features + target `'Experince Based '` with trailing space).
+  - 894 rows × 20 columns (19 numeric features + target `'Experince Based '` with trailing space). *(Both Zenodo v1 and `hjamaan/PythonCodeSmellsDatasets` distribute the identical 85,896-byte, 894-row CSV; the authors' follow-up 2025 IJSEKE paper likewise reports 894 Long Method samples. The reason this differs from the 2023 PeerJ text's stated 1,000 / 200 positive is undocumented and cannot be explained by deduplication of 78 rows; see [DATASET_REPORT.md](DATASET_REPORT.md).)*
   - 0 missing, nonnumeric, or nonfinite entries.
   - Line accounting identity holds on all 894 rows: `loc = scloc + single_comments + multi_comments + blanks`.
   - 209 positive (23.38%) and 685 negative (76.62%); all positive rows precede all negative rows.
@@ -99,11 +108,11 @@ All experiments run identically via `.venv-phase4/bin/python -m ml.train` and ar
 
 ## 6. Verification & QA Summary
 
-- **Automated tests:** `38 passed, 0 failed, 0 skipped` (backend analysis, API integration, ML split/release tests).
-- **Static lint:** `ruff check backend` reports `All checks passed!`.
-- **Frontend build:** `npm --prefix frontend run build` succeeds cleanly.
-- **Live proxy matrix:** all 4 API routes verified end-to-end through `http://127.0.0.1:5173/api/*` → `127.0.0.1:8000`.
-- **Manual visual QA:** Firefox checklist documented in [TEST_REPORT.md](TEST_REPORT.md); automated headless browser tests were not run because Chromium/Playwright are not installed.
+- **Automated tests:** `40 passed, 0 failed, 0 skipped, 1 warning` (`1.92s`; backend static analysis, API integration including `ML Prediction Lab` validation/missing-artifact/reversed-order parity, and ML split/release tests).
+- **Static lint:** `ruff check backend ml/export_holdout_examples.py` reports `All checks passed!`.
+- **Frontend build:** `npm --prefix frontend run build` succeeds cleanly (`2239` modules, `3.75s`; `index-DdFGdgwH.js` `760.99 kB`).
+- **Live HTTP verification:** static analysis/compare/evaluation routes verified via Vite proxy (`127.0.0.1:5173/api/*` → `8000`); `GET /api/evaluation/examples` and `POST /api/evaluation/predict` verified across all 6 holdout rows (including the real false negative at CSV line `19`) and `bool` rejection (`422`) on port `8011`.
+- **Manual visual QA:** Firefox checklist documented in [TEST_REPORT.md](TEST_REPORT.md) and left unchecked pending user browser verification. Automated headless browser tests were not run because Chromium/Playwright are not installed.
 
 ---
 

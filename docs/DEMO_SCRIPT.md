@@ -46,4 +46,4 @@
 5. Show the **19 offline features**, honest **Feature Importance unavailable** card, and **Known Dataset Limitations** (no project IDs, live schema blocked, 894 published rows vs 1,000 described in the 2023 paper text).
 
 ## 4:40 – 5:00 | Closing Summary
-- Wrap up: *“All 38 automated backend and ML tests pass, Ruff passes cleanly, the production Vite build succeeds, and every metric comes directly from verified saved artifacts. Next steps would be obtaining source-linked extraction parity for live ML predictions and project-level GroupKFold evaluation.”*
+- Wrap up: *“All 40 automated backend and ML tests pass, Ruff passes cleanly, the production Vite build succeeds, and every metric and interactive Prediction Lab output comes directly from verified saved artifacts. Next steps would be obtaining source-linked extraction parity for live ML predictions and project-level GroupKFold evaluation.”*
