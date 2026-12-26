@@ -8,10 +8,13 @@ from app.analysis import InputError, analyze
 from app.ml import (
     MODEL_DISPLAY_NAMES,
     ModelUnavailableError,
+    explain_offline_metrics,
     get_evaluation,
     get_holdout_examples,
     get_model_status,
+    get_reliability_diagnostics,
     list_models,
+    load_reference_profile,
     predict_offline_metrics,
     validate_model_id,
     validate_threshold,
@@ -126,3 +129,39 @@ def evaluation_predict(payload: OfflinePredictRequest) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/evaluation/explain")
+def evaluation_explain(payload: OfflinePredictRequest) -> dict[str, Any]:
+    try:
+        return explain_offline_metrics(
+            payload.features,
+            model_id=payload.model_id,
+            threshold=payload.threshold,
+        )
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/evaluation/reliability")
+def evaluation_reliability(payload: OfflinePredictRequest) -> dict[str, Any]:
+    try:
+        return get_reliability_diagnostics(
+            payload.features,
+            model_id=payload.model_id,
+            threshold=payload.threshold,
+        )
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/evaluation/reference-profile")
+def evaluation_reference_profile() -> dict[str, Any]:
+    profile = load_reference_profile()
+    if profile is None:
+        return {"available": False, "reason": "Training reference profile artifact is unavailable."}
+    return {"available": True, **profile}

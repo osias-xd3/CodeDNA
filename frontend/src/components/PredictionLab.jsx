@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, RotateCcw, XCircle } from 'lucide-react';
-import { fetchHoldoutExamples, predictOfflineMetrics } from '../api/client.js';
+import { fetchHoldoutExamples, fetchReferenceExplanation, predictOfflineMetrics } from '../api/client.js';
 import AnimatedButton from './AnimatedButton.jsx';
+import ExplainabilityPanel from './ExplainabilityPanel.jsx';
 import NoticeBanner from './NoticeBanner.jsx';
+import ReliabilityPanel from './ReliabilityPanel.jsx';
 
 const LINE_FEATURES = [
   'loc',
@@ -101,6 +103,9 @@ export default function PredictionLab({
   const [predicting, setPredicting] = useState(false);
   const [predictError, setPredictError] = useState(null);
   const [prediction, setPrediction] = useState(null);
+  const [referenceExplanation, setReferenceExplanation] = useState(null);
+  const [loadingReference, setLoadingReference] = useState(false);
+  const [referenceError, setReferenceError] = useState(null);
 
   useEffect(() => {
     setSelectedModel((prev) =>
@@ -164,18 +169,24 @@ export default function PredictionLab({
     );
     setPrediction(null);
     setPredictError(null);
+    setReferenceExplanation(null);
+    setReferenceError(null);
   };
 
   const handleSelectModel = (modelId) => {
     setSelectedModel(modelId);
     setPrediction(null);
     setPredictError(null);
+    setReferenceExplanation(null);
+    setReferenceError(null);
   };
 
   const handleInputChange = (name, value) => {
     setInputs((prev) => ({ ...prev, [name]: value }));
     setPrediction(null);
     setPredictError(null);
+    setReferenceExplanation(null);
+    setReferenceError(null);
   };
 
   const handleReset = () => {
@@ -209,6 +220,8 @@ export default function PredictionLab({
     }
 
     setPredicting(true);
+    setReferenceExplanation(null);
+    setReferenceError(null);
     try {
       const res = await predictOfflineMetrics(numericFeatures, {
         model_id: selectedModel,
@@ -219,6 +232,32 @@ export default function PredictionLab({
       setPredictError(err.message || 'Offline inference failed.');
     } finally {
       setPredicting(false);
+    }
+  };
+
+  const handleLoadReferenceExplanation = async () => {
+    const ordered = bundle?.ordered_features || [...LINE_FEATURES, ...HALSTEAD_FEATURES];
+    const numericFeatures = {};
+    for (const key of ordered) {
+      const val = Number(inputs[key]);
+      if (inputs[key] === '' || !Number.isFinite(val)) {
+        setReferenceError(`Feature '${key}' must be a finite number.`);
+        return;
+      }
+      numericFeatures[key] = val;
+    }
+    setLoadingReference(true);
+    setReferenceError(null);
+    try {
+      const ref = await fetchReferenceExplanation(numericFeatures, {
+        model_id: 'decision_tree',
+        threshold,
+      });
+      setReferenceExplanation(ref);
+    } catch (err) {
+      setReferenceError(err.message || 'Could not load Decision Tree reference explanation.');
+    } finally {
+      setLoadingReference(false);
     }
   };
 
@@ -507,6 +546,20 @@ export default function PredictionLab({
                   {prediction.warnings[0]} {prediction.warnings[1]}
                 </div>
               )}
+
+              <ExplainabilityPanel
+                explanation={prediction.explanation}
+                referenceExplanation={referenceExplanation}
+                loadingReference={loadingReference}
+                referenceError={referenceError}
+                onLoadReference={handleLoadReferenceExplanation}
+                activeThreshold={threshold}
+              />
+
+              <ReliabilityPanel
+                reliability={prediction.reliability}
+                activeThreshold={threshold}
+              />
             </div>
           )}
 

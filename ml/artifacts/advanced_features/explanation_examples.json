@@ -1,0 +1,727 @@
+{
+  "holdout_reused": true,
+  "model_id": "decision_tree",
+  "threshold": 0.5,
+  "examples": [
+    {
+      "case": "true_positive",
+      "title": "Correctly classified Long Method",
+      "csv_line_number": 134,
+      "actual_label": 1,
+      "actual_label_name": "Long Method",
+      "features": {
+        "loc": 70.0,
+        "lloc": 56.0,
+        "scloc": 57.0,
+        "comments": 1.0,
+        "single_comments": 0.0,
+        "multi_comments": 8.0,
+        "blanks": 5.0,
+        "h1": 9.0,
+        "h2": 52.0,
+        "n1": 43.0,
+        "n2": 84.0,
+        "vocabulary": 61.0,
+        "length": 127.0,
+        "calculated_length": 324.9521904,
+        "volume": 753.2036419,
+        "difficulty": 7.269230769,
+        "effort": 5475.211089,
+        "time": 304.1783938,
+        "bugs": 0.251067881
+      },
+      "explanation": {
+        "available": true,
+        "model_id": "decision_tree",
+        "method": "exact_sklearn_decision_path",
+        "preprocessing_applied": false,
+        "path_length": 4,
+        "steps": [
+          {
+            "step": 1,
+            "node_id": 0,
+            "next_node_id": 14,
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "observed_value": 57.0,
+            "model_input_value": 57.0,
+            "split_threshold": 40.5,
+            "split_threshold_raw": 40.5,
+            "operator": ">",
+            "branch": "right",
+            "n_node_samples": 653,
+            "node_positive_probability": 0.255743,
+            "explanation": "Source Code LOC (scloc) = 57 > 40.5000 (learned split), follow right branch to node 14."
+          },
+          {
+            "step": 2,
+            "node_id": 14,
+            "next_node_id": 28,
+            "feature": "time",
+            "feature_label": "Halstead time estimate",
+            "observed_value": 304.1783938,
+            "model_input_value": 304.1783938,
+            "split_threshold": 53.215134,
+            "split_threshold_raw": 53.21513366699219,
+            "operator": ">",
+            "branch": "right",
+            "n_node_samples": 189,
+            "node_positive_probability": 0.862434,
+            "explanation": "Halstead time estimate = 304.178 > 53.2151 (learned split), follow right branch to node 28."
+          },
+          {
+            "step": 3,
+            "node_id": 28,
+            "next_node_id": 29,
+            "feature": "loc",
+            "feature_label": "Physical LOC (loc)",
+            "observed_value": 70.0,
+            "model_input_value": 70.0,
+            "split_threshold": 72.5,
+            "split_threshold_raw": 72.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 125,
+            "node_positive_probability": 0.984,
+            "explanation": "Physical LOC (loc) = 70 <= 72.5000 (learned split), follow left branch to node 29."
+          },
+          {
+            "step": 4,
+            "node_id": 29,
+            "next_node_id": 30,
+            "feature": "comments",
+            "feature_label": "Comment lines (comments)",
+            "observed_value": 1.0,
+            "model_input_value": 1.0,
+            "split_threshold": 4.5,
+            "split_threshold_raw": 4.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 21,
+            "node_positive_probability": 0.904762,
+            "explanation": "Comment lines (comments) = 1 <= 4.5000 (learned split), follow left branch to node 30."
+          }
+        ],
+        "leaf": {
+          "node_id": 30,
+          "n_node_samples": 13,
+          "class_probabilities": {
+            "0": 0.0,
+            "1": 1.0
+          },
+          "positive_probability": 1.0
+        },
+        "positive_probability": 1.0,
+        "threshold": 0.5,
+        "prediction": 1,
+        "label": "Long Method",
+        "summary": "Followed 4 decision steps to leaf 30 (13 training samples), yielding P(Long Method) = 1.0000. Compared against classification threshold 0.50, the prediction is 1 (Long Method).",
+        "global_feature_importance": [
+          {
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "importance": 0.878092,
+            "in_current_path": true
+          },
+          {
+            "feature": "time",
+            "feature_label": "Halstead time estimate",
+            "importance": 0.048512,
+            "in_current_path": true
+          },
+          {
+            "feature": "h2",
+            "feature_label": "Distinct operands (h2)",
+            "importance": 0.022649,
+            "in_current_path": false
+          },
+          {
+            "feature": "blanks",
+            "feature_label": "Blank lines (blanks)",
+            "importance": 0.017672,
+            "in_current_path": false
+          },
+          {
+            "feature": "difficulty",
+            "feature_label": "Halstead difficulty",
+            "importance": 0.014821,
+            "in_current_path": false
+          },
+          {
+            "feature": "comments",
+            "feature_label": "Comment lines (comments)",
+            "importance": 0.014247,
+            "in_current_path": true
+          },
+          {
+            "feature": "loc",
+            "feature_label": "Physical LOC (loc)",
+            "importance": 0.003118,
+            "in_current_path": true
+          },
+          {
+            "feature": "lloc",
+            "feature_label": "Logical LOC (lloc)",
+            "importance": 0.000889,
+            "in_current_path": false
+          },
+          {
+            "feature": "bugs",
+            "feature_label": "Halstead bug estimate",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "calculated_length",
+            "feature_label": "Halstead calculated length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "effort",
+            "feature_label": "Halstead effort",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "h1",
+            "feature_label": "Distinct operators (h1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "length",
+            "feature_label": "Halstead length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "multi_comments",
+            "feature_label": "Multiline comments/docstrings (multi_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n1",
+            "feature_label": "Total operators (n1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n2",
+            "feature_label": "Total operands (n2)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "single_comments",
+            "feature_label": "Single-line comments (single_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "vocabulary",
+            "feature_label": "Halstead vocabulary",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "volume",
+            "feature_label": "Halstead volume",
+            "importance": 0.0,
+            "in_current_path": false
+          }
+        ],
+        "recommendations": [
+          {
+            "category": "size",
+            "feature": "scloc",
+            "suggestion": "Observed scloc=57 exceeded the learned split 40.5000. Consider extracting cohesive sub-tasks into helper functions if this method has multiple responsibilities."
+          },
+          {
+            "category": "complexity",
+            "feature": "time",
+            "suggestion": "Observed time=304.178 exceeded the learned split 53.2151. Consider simplifying expressions, flattening nested control flow, or reducing distinct operands/operators."
+          }
+        ],
+        "limitations": [
+          "The decision path reflects how this fitted Decision Tree partitioned the published training metrics \u2014 it is not a causal explanation or SHAP attribution.",
+          "Tree split thresholds (learned during training) are distinct from the user-adjustable classification threshold applied at the final leaf.",
+          "Global Gini feature importance summarizes the entire fitted tree and does not quantify individual feature contributions for this single row.",
+          "Applying refactoring suggestions does not guarantee improved code quality or a changed ML prediction."
+        ]
+      }
+    },
+    {
+      "case": "true_negative",
+      "title": "Correctly classified Non-smelly method",
+      "csv_line_number": 773,
+      "actual_label": 0,
+      "actual_label_name": "Non-smelly",
+      "features": {
+        "loc": 62.0,
+        "lloc": 17.0,
+        "scloc": 16.0,
+        "comments": 0.0,
+        "single_comments": 0.0,
+        "multi_comments": 35.0,
+        "blanks": 11.0,
+        "h1": 6.0,
+        "h2": 16.0,
+        "n1": 15.0,
+        "n2": 30.0,
+        "vocabulary": 22.0,
+        "length": 45.0,
+        "calculated_length": 79.509775,
+        "volume": 200.6744228,
+        "difficulty": 5.625,
+        "effort": 1128.793628,
+        "time": 62.71075714,
+        "bugs": 0.066891474
+      },
+      "explanation": {
+        "available": true,
+        "model_id": "decision_tree",
+        "method": "exact_sklearn_decision_path",
+        "preprocessing_applied": false,
+        "path_length": 4,
+        "steps": [
+          {
+            "step": 1,
+            "node_id": 0,
+            "next_node_id": 1,
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "observed_value": 16.0,
+            "model_input_value": 16.0,
+            "split_threshold": 40.5,
+            "split_threshold_raw": 40.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 653,
+            "node_positive_probability": 0.255743,
+            "explanation": "Source Code LOC (scloc) = 16 <= 40.5000 (learned split), follow left branch to node 1."
+          },
+          {
+            "step": 2,
+            "node_id": 1,
+            "next_node_id": 2,
+            "feature": "blanks",
+            "feature_label": "Blank lines (blanks)",
+            "observed_value": 11.0,
+            "model_input_value": 11.0,
+            "split_threshold": 19.5,
+            "split_threshold_raw": 19.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 464,
+            "node_positive_probability": 0.008621,
+            "explanation": "Blank lines (blanks) = 11 <= 19.5000 (learned split), follow left branch to node 2."
+          },
+          {
+            "step": 3,
+            "node_id": 2,
+            "next_node_id": 3,
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "observed_value": 16.0,
+            "model_input_value": 16.0,
+            "split_threshold": 37.5,
+            "split_threshold_raw": 37.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 459,
+            "node_positive_probability": 0.004357,
+            "explanation": "Source Code LOC (scloc) = 16 <= 37.5000 (learned split), follow left branch to node 3."
+          },
+          {
+            "step": 4,
+            "node_id": 3,
+            "next_node_id": 4,
+            "feature": "comments",
+            "feature_label": "Comment lines (comments)",
+            "observed_value": 0.0,
+            "model_input_value": 0.0,
+            "split_threshold": 1.5,
+            "split_threshold_raw": 1.5,
+            "operator": "<=",
+            "branch": "left",
+            "n_node_samples": 443,
+            "node_positive_probability": 0.002257,
+            "explanation": "Comment lines (comments) = 0 <= 1.5000 (learned split), follow left branch to node 4."
+          }
+        ],
+        "leaf": {
+          "node_id": 4,
+          "n_node_samples": 315,
+          "class_probabilities": {
+            "0": 1.0,
+            "1": 0.0
+          },
+          "positive_probability": 0.0
+        },
+        "positive_probability": 0.0,
+        "threshold": 0.5,
+        "prediction": 0,
+        "label": "Non-smelly",
+        "summary": "Followed 4 decision steps to leaf 4 (315 training samples), yielding P(Long Method) = 0.0000. Compared against classification threshold 0.50, the prediction is 0 (Non-smelly).",
+        "global_feature_importance": [
+          {
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "importance": 0.878092,
+            "in_current_path": true
+          },
+          {
+            "feature": "time",
+            "feature_label": "Halstead time estimate",
+            "importance": 0.048512,
+            "in_current_path": false
+          },
+          {
+            "feature": "h2",
+            "feature_label": "Distinct operands (h2)",
+            "importance": 0.022649,
+            "in_current_path": false
+          },
+          {
+            "feature": "blanks",
+            "feature_label": "Blank lines (blanks)",
+            "importance": 0.017672,
+            "in_current_path": true
+          },
+          {
+            "feature": "difficulty",
+            "feature_label": "Halstead difficulty",
+            "importance": 0.014821,
+            "in_current_path": false
+          },
+          {
+            "feature": "comments",
+            "feature_label": "Comment lines (comments)",
+            "importance": 0.014247,
+            "in_current_path": true
+          },
+          {
+            "feature": "loc",
+            "feature_label": "Physical LOC (loc)",
+            "importance": 0.003118,
+            "in_current_path": false
+          },
+          {
+            "feature": "lloc",
+            "feature_label": "Logical LOC (lloc)",
+            "importance": 0.000889,
+            "in_current_path": false
+          },
+          {
+            "feature": "bugs",
+            "feature_label": "Halstead bug estimate",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "calculated_length",
+            "feature_label": "Halstead calculated length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "effort",
+            "feature_label": "Halstead effort",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "h1",
+            "feature_label": "Distinct operators (h1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "length",
+            "feature_label": "Halstead length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "multi_comments",
+            "feature_label": "Multiline comments/docstrings (multi_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n1",
+            "feature_label": "Total operators (n1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n2",
+            "feature_label": "Total operands (n2)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "single_comments",
+            "feature_label": "Single-line comments (single_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "vocabulary",
+            "feature_label": "Halstead vocabulary",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "volume",
+            "feature_label": "Halstead volume",
+            "importance": 0.0,
+            "in_current_path": false
+          }
+        ],
+        "recommendations": [],
+        "limitations": [
+          "The decision path reflects how this fitted Decision Tree partitioned the published training metrics \u2014 it is not a causal explanation or SHAP attribution.",
+          "Tree split thresholds (learned during training) are distinct from the user-adjustable classification threshold applied at the final leaf.",
+          "Global Gini feature importance summarizes the entire fitted tree and does not quantify individual feature contributions for this single row.",
+          "Applying refactoring suggestions does not guarantee improved code quality or a changed ML prediction."
+        ]
+      }
+    },
+    {
+      "case": "false_positive",
+      "title": "Misclassified method (false positive)",
+      "csv_line_number": 425,
+      "actual_label": 0,
+      "actual_label_name": "Non-smelly",
+      "features": {
+        "loc": 1363.0,
+        "lloc": 706.0,
+        "scloc": 737.0,
+        "comments": 22.0,
+        "single_comments": 19.0,
+        "multi_comments": 430.0,
+        "blanks": 177.0,
+        "h1": 17.0,
+        "h2": 267.0,
+        "n1": 165.0,
+        "n2": 304.0,
+        "vocabulary": 284.0,
+        "length": 469.0,
+        "calculated_length": 2221.692682,
+        "volume": 3822.231399,
+        "difficulty": 9.677902622,
+        "effort": 36991.18328,
+        "time": 2055.065738,
+        "bugs": 1.274077133
+      },
+      "explanation": {
+        "available": true,
+        "model_id": "decision_tree",
+        "method": "exact_sklearn_decision_path",
+        "preprocessing_applied": false,
+        "path_length": 3,
+        "steps": [
+          {
+            "step": 1,
+            "node_id": 0,
+            "next_node_id": 14,
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "observed_value": 737.0,
+            "model_input_value": 737.0,
+            "split_threshold": 40.5,
+            "split_threshold_raw": 40.5,
+            "operator": ">",
+            "branch": "right",
+            "n_node_samples": 653,
+            "node_positive_probability": 0.255743,
+            "explanation": "Source Code LOC (scloc) = 737 > 40.5000 (learned split), follow right branch to node 14."
+          },
+          {
+            "step": 2,
+            "node_id": 14,
+            "next_node_id": 28,
+            "feature": "time",
+            "feature_label": "Halstead time estimate",
+            "observed_value": 2055.065738,
+            "model_input_value": 2055.065738,
+            "split_threshold": 53.215134,
+            "split_threshold_raw": 53.21513366699219,
+            "operator": ">",
+            "branch": "right",
+            "n_node_samples": 189,
+            "node_positive_probability": 0.862434,
+            "explanation": "Halstead time estimate = 2055.07 > 53.2151 (learned split), follow right branch to node 28."
+          },
+          {
+            "step": 3,
+            "node_id": 28,
+            "next_node_id": 32,
+            "feature": "loc",
+            "feature_label": "Physical LOC (loc)",
+            "observed_value": 1363.0,
+            "model_input_value": 1363.0,
+            "split_threshold": 72.5,
+            "split_threshold_raw": 72.5,
+            "operator": ">",
+            "branch": "right",
+            "n_node_samples": 125,
+            "node_positive_probability": 0.984,
+            "explanation": "Physical LOC (loc) = 1363 > 72.5000 (learned split), follow right branch to node 32."
+          }
+        ],
+        "leaf": {
+          "node_id": 32,
+          "n_node_samples": 104,
+          "class_probabilities": {
+            "0": 0.0,
+            "1": 1.0
+          },
+          "positive_probability": 1.0
+        },
+        "positive_probability": 1.0,
+        "threshold": 0.5,
+        "prediction": 1,
+        "label": "Long Method",
+        "summary": "Followed 3 decision steps to leaf 32 (104 training samples), yielding P(Long Method) = 1.0000. Compared against classification threshold 0.50, the prediction is 1 (Long Method).",
+        "global_feature_importance": [
+          {
+            "feature": "scloc",
+            "feature_label": "Source Code LOC (scloc)",
+            "importance": 0.878092,
+            "in_current_path": true
+          },
+          {
+            "feature": "time",
+            "feature_label": "Halstead time estimate",
+            "importance": 0.048512,
+            "in_current_path": true
+          },
+          {
+            "feature": "h2",
+            "feature_label": "Distinct operands (h2)",
+            "importance": 0.022649,
+            "in_current_path": false
+          },
+          {
+            "feature": "blanks",
+            "feature_label": "Blank lines (blanks)",
+            "importance": 0.017672,
+            "in_current_path": false
+          },
+          {
+            "feature": "difficulty",
+            "feature_label": "Halstead difficulty",
+            "importance": 0.014821,
+            "in_current_path": false
+          },
+          {
+            "feature": "comments",
+            "feature_label": "Comment lines (comments)",
+            "importance": 0.014247,
+            "in_current_path": false
+          },
+          {
+            "feature": "loc",
+            "feature_label": "Physical LOC (loc)",
+            "importance": 0.003118,
+            "in_current_path": true
+          },
+          {
+            "feature": "lloc",
+            "feature_label": "Logical LOC (lloc)",
+            "importance": 0.000889,
+            "in_current_path": false
+          },
+          {
+            "feature": "bugs",
+            "feature_label": "Halstead bug estimate",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "calculated_length",
+            "feature_label": "Halstead calculated length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "effort",
+            "feature_label": "Halstead effort",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "h1",
+            "feature_label": "Distinct operators (h1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "length",
+            "feature_label": "Halstead length",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "multi_comments",
+            "feature_label": "Multiline comments/docstrings (multi_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n1",
+            "feature_label": "Total operators (n1)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "n2",
+            "feature_label": "Total operands (n2)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "single_comments",
+            "feature_label": "Single-line comments (single_comments)",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "vocabulary",
+            "feature_label": "Halstead vocabulary",
+            "importance": 0.0,
+            "in_current_path": false
+          },
+          {
+            "feature": "volume",
+            "feature_label": "Halstead volume",
+            "importance": 0.0,
+            "in_current_path": false
+          }
+        ],
+        "recommendations": [
+          {
+            "category": "size",
+            "feature": "scloc",
+            "suggestion": "Observed scloc=737 exceeded the learned split 40.5000. Consider extracting cohesive sub-tasks into helper functions if this method has multiple responsibilities."
+          },
+          {
+            "category": "complexity",
+            "feature": "time",
+            "suggestion": "Observed time=2055.07 exceeded the learned split 53.2151. Consider simplifying expressions, flattening nested control flow, or reducing distinct operands/operators."
+          }
+        ],
+        "limitations": [
+          "The decision path reflects how this fitted Decision Tree partitioned the published training metrics \u2014 it is not a causal explanation or SHAP attribution.",
+          "Tree split thresholds (learned during training) are distinct from the user-adjustable classification threshold applied at the final leaf.",
+          "Global Gini feature importance summarizes the entire fitted tree and does not quantify individual feature contributions for this single row.",
+          "Applying refactoring suggestions does not guarantee improved code quality or a changed ML prediction."
+        ]
+      }
+    }
+  ]
+}

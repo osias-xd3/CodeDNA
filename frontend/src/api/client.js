@@ -83,5 +83,15 @@ export function predictOfflineMetrics(
   });
 }
 
+export function fetchReferenceExplanation(
+  features,
+  { model_id = 'decision_tree', threshold = 0.5 } = {}
+) {
+  return request('/api/evaluation/explain', {
+    method: 'POST',
+    body: JSON.stringify({ features, model_id, threshold }),
+  });
+}
+
 export const INPUT_BYTE_LIMIT = 102400;
 export const INPUT_LINE_LIMIT = 5000;

@@ -1,4 +1,4 @@
-"""Public interface for backend ML status, evaluation loading, and offline multi-model inference."""
+"""Public interface for backend ML status, evaluation, multi-model inference, XAI, and reliability."""
 from .evaluation import (
     DEFAULT_ARTIFACTS_DIR,
     DEFAULT_MODEL,
@@ -7,27 +7,47 @@ from .evaluation import (
     OFFLINE_DEMO_LABEL,
     SUPPORTED_MODELS,
     ModelUnavailableError,
+    explain_offline_metrics,
     get_evaluation,
     get_holdout_examples,
     get_model_status,
+    get_reliability_diagnostics,
     list_models,
     predict_offline_metrics,
     validate_model_id,
     validate_threshold,
 )
+from .explain import explain_decision_tree
+from .reliability import (
+    DEFAULT_REFERENCE_PROFILE_PATH,
+    DEFAULT_SENSITIVITY_MARGIN,
+    check_training_distribution,
+    compute_disagreement,
+    compute_threshold_sensitivity,
+    load_reference_profile,
+)
 
 __all__ = [
     "DEFAULT_ARTIFACTS_DIR",
     "DEFAULT_MODEL",
+    "DEFAULT_REFERENCE_PROFILE_PATH",
+    "DEFAULT_SENSITIVITY_MARGIN",
     "DEFAULT_THRESHOLD",
     "MODEL_DISPLAY_NAMES",
     "OFFLINE_DEMO_LABEL",
     "SUPPORTED_MODELS",
     "ModelUnavailableError",
+    "check_training_distribution",
+    "compute_disagreement",
+    "compute_threshold_sensitivity",
+    "explain_decision_tree",
+    "explain_offline_metrics",
     "get_evaluation",
     "get_holdout_examples",
     "get_model_status",
+    "get_reliability_diagnostics",
     "list_models",
+    "load_reference_profile",
     "predict_offline_metrics",
     "validate_model_id",
     "validate_threshold",

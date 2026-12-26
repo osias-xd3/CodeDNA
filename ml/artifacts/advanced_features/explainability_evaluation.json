@@ -1,0 +1,144 @@
+{
+  "evaluation_type": "implementation_fidelity_audit",
+  "holdout_reused": true,
+  "holdout_note": "This evaluates exact explanation fidelity on the reused 163-row holdout partition (not an independent generalization or user-study evaluation).",
+  "model_id": "decision_tree",
+  "evaluated_records": 163,
+  "thresholds_tested": [
+    0.15,
+    0.3,
+    0.5,
+    0.7,
+    0.85
+  ],
+  "total_threshold_checks": 815,
+  "path_fidelity_rate": 1.0,
+  "leaf_match_rate": 1.0,
+  "classification_match_rate": 1.0,
+  "max_probability_reconstruction_error": 3.33333333379926e-07,
+  "mean_probability_reconstruction_error": 5.55068653276558e-09,
+  "probability_tolerance": 1e-05,
+  "positive_predictions_at_0_50": 41,
+  "negative_predictions_at_0_50": 122,
+  "path_length_stats": {
+    "mean": 4.0982,
+    "min": 2,
+    "max": 6
+  },
+  "global_feature_importance": [
+    {
+      "feature": "scloc",
+      "feature_label": "Source Code LOC (scloc)",
+      "importance": 0.878092,
+      "in_current_path": true
+    },
+    {
+      "feature": "time",
+      "feature_label": "Halstead time estimate",
+      "importance": 0.048512,
+      "in_current_path": false
+    },
+    {
+      "feature": "h2",
+      "feature_label": "Distinct operands (h2)",
+      "importance": 0.022649,
+      "in_current_path": false
+    },
+    {
+      "feature": "blanks",
+      "feature_label": "Blank lines (blanks)",
+      "importance": 0.017672,
+      "in_current_path": true
+    },
+    {
+      "feature": "difficulty",
+      "feature_label": "Halstead difficulty",
+      "importance": 0.014821,
+      "in_current_path": false
+    },
+    {
+      "feature": "comments",
+      "feature_label": "Comment lines (comments)",
+      "importance": 0.014247,
+      "in_current_path": true
+    },
+    {
+      "feature": "loc",
+      "feature_label": "Physical LOC (loc)",
+      "importance": 0.003118,
+      "in_current_path": false
+    },
+    {
+      "feature": "lloc",
+      "feature_label": "Logical LOC (lloc)",
+      "importance": 0.000889,
+      "in_current_path": false
+    },
+    {
+      "feature": "bugs",
+      "feature_label": "Halstead bug estimate",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "calculated_length",
+      "feature_label": "Halstead calculated length",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "effort",
+      "feature_label": "Halstead effort",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "h1",
+      "feature_label": "Distinct operators (h1)",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "length",
+      "feature_label": "Halstead length",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "multi_comments",
+      "feature_label": "Multiline comments/docstrings (multi_comments)",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "n1",
+      "feature_label": "Total operators (n1)",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "n2",
+      "feature_label": "Total operands (n2)",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "single_comments",
+      "feature_label": "Single-line comments (single_comments)",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "vocabulary",
+      "feature_label": "Halstead vocabulary",
+      "importance": 0.0,
+      "in_current_path": false
+    },
+    {
+      "feature": "volume",
+      "feature_label": "Halstead volume",
+      "importance": 0.0,
+      "in_current_path": false
+    }
+  ]
+}

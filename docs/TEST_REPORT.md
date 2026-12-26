@@ -1,4 +1,16 @@
-# Test & Audit Report (Phase 7 Baseline + Phase 9 & 10 Updates)
+# Test & Audit Report (Phase 7 Baseline + Phases 9–11 Updates)
+
+**Phase 11 Update — Part C Explainability & Reliability (`ml-compliance` branch, 2026-12-26):**
+
+| Check | Command | Result |
+|---|---|---|
+| Backend & ML tests | `.venv-phase4/bin/python -m pytest backend/tests ml/tests -q` | **93 passed, 0 failed, 0 skipped, 1 warning** (`2.71s`; 81 Phase 10 + 12 new Part C tests) |
+| Ruff lint (backend + ML) | `.venv-phase4/bin/python -m ruff check backend ml/eda.py ml/train.py ml/advanced_eval.py ml/export_holdout_examples.py ml/tests` | **All checks passed!** |
+| Frontend build | `npm --prefix frontend run build` | **Passed** (`2305` modules, `4.10s`; `index-DX9ra4FO.css` 40.79 kB, `index-BU-iClYm.js` 837.67 kB) |
+| Frontend API client contract | Node mock-`fetch` check on `fetchReferenceExplanation` | **Passed** (`PART_C_CLIENT_CHECK_OK`) |
+| Explainability fidelity audit | `.venv-phase4/bin/python -m ml.advanced_eval` | `163/163` path & leaf match, `815/815` threshold checks, max prob err `3.33e-7`, path len `2–6` (mean `4.10`) |
+| Reliability diagnostic audit | `.venv-phase4/bin/python -m ml.advanced_eval` | Training-only profile (`n=653`); descriptive reused holdout (`n=163`, DT errors `9/163 = 5.52%`): `models_mixed` `6/16` (`37.5%`, inconclusive), `models_unanimous` `3/147` (`2.04%`), `outside_1_5x_iqr` `5/44` (`11.36%`), `outside_training_range` `2/2` (`100%`, inconclusive), `near_threshold_0_05` `0/0` (empty at `t=0.50`) |
+| Browser visual verification | Manual Firefox checklist | **Pending** (automated browser unavailable) |
 
 **Phase 10 Update — Part B Multi-Model & Threshold Controls (`ml-compliance` branch, 2026-12-26):**
 

@@ -9,6 +9,17 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from .explain import explain_decision_tree
+from .reliability import (
+    DEFAULT_REFERENCE_PROFILE_PATH,
+    DEFAULT_SENSITIVITY_MARGIN,
+    build_reliability_summary,
+    check_training_distribution,
+    compute_disagreement,
+    compute_threshold_sensitivity,
+    load_reference_profile,
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACTS_DIR = REPO_ROOT / "ml" / "artifacts"
 DEFAULT_LIVE_SCHEMA_PATH = REPO_ROOT / "ml" / "feature_schema.json"
@@ -418,6 +429,257 @@ def get_holdout_examples(
     }
 
 
+def _validate_and_order_features(
+    features: dict[str, Any],
+    ordered_features: list[str],
+) -> tuple[list[float], dict[str, float]]:
+    if not isinstance(features, dict):
+        raise TypeError("Features must be an object mapping feature names to numbers.")
+    expected = set(ordered_features)
+    provided = set(features.keys())
+    missing = [name for name in ordered_features if name not in provided]
+    extra = sorted(provided - expected)
+    if missing or extra:
+        parts = []
+        if missing:
+            parts.append(f"missing features: {', '.join(missing)}")
+        if extra:
+            parts.append(f"unexpected features: {', '.join(extra)}")
+        raise ValueError("Invalid offline feature set (" + "; ".join(parts) + ").")
+
+    ordered_values: list[float] = []
+    ordered_map: dict[str, float] = {}
+    for name in ordered_features:
+        raw = features[name]
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise TypeError(f"Feature '{name}' must be a finite number.")
+        val = float(raw)
+        if not math.isfinite(val):
+            raise ValueError(f"Feature '{name}' must be a finite number.")
+        ordered_values.append(val)
+        ordered_map[name] = val
+    return ordered_values, ordered_map
+
+
+def _evaluate_pipeline_proba(
+    pipeline: Any,
+    frame: pd.DataFrame,
+    ordered_features: list[str],
+    model_id: str,
+) -> tuple[list[int], list[float], float]:
+    if hasattr(pipeline, "feature_names_in_") and list(pipeline.feature_names_in_) != ordered_features:
+        raise ModelUnavailableError("Loaded model feature order does not match offline schema.")
+    if not hasattr(pipeline, "predict_proba"):
+        raise ModelUnavailableError(
+            f"Model '{model_id}' does not expose predict_proba for threshold classification."
+        )
+    classes_raw = getattr(pipeline, "classes_", None)
+    if classes_raw is None:
+        raise ModelUnavailableError(f"Model '{model_id}' does not expose class ordering.")
+    classes = [int(c) for c in classes_raw]
+    if 1 not in classes:
+        raise ModelUnavailableError(
+            f"Model '{model_id}' class labels {classes} do not contain positive label 1."
+        )
+    try:
+        probs_row = pipeline.predict_proba(frame)[0]
+    except Exception as exc:
+        raise ModelUnavailableError(f"Inference failed for model '{model_id}'.") from exc
+    prob_values = [float(p) for p in probs_row]
+    if len(prob_values) != len(classes) or not all(math.isfinite(p) for p in prob_values):
+        raise ModelUnavailableError(f"Model '{model_id}' returned invalid probabilities.")
+    return classes, prob_values, prob_values[classes.index(1)]
+
+
+def _build_reliability_bundle(
+    ordered_map: dict[str, float],
+    frame: pd.DataFrame,
+    ordered_features: list[str],
+    metadata: dict[str, Any],
+    artifacts_dir: Path,
+    selected_model_id: str,
+    selected_prob_pos: float,
+    applied_threshold: float,
+    *,
+    cached_selected_pipeline: Any | None = None,
+    reference_profile_path: Path | None = None,
+) -> dict[str, Any]:
+    ref_path = (
+        reference_profile_path
+        if reference_profile_path is not None
+        else (
+            artifacts_dir / "advanced_features" / "training_reference_profile.json"
+            if artifacts_dir != DEFAULT_ARTIFACTS_DIR
+            else DEFAULT_REFERENCE_PROFILE_PATH
+        )
+    )
+    profile = load_reference_profile(ref_path)
+    distribution = check_training_distribution(ordered_map, profile)
+
+    per_model: list[dict[str, Any]] = []
+    for mid in SUPPORTED_MODELS:
+        if mid == selected_model_id and cached_selected_pipeline is not None:
+            p_pos = selected_prob_pos
+            pred = 1 if p_pos >= applied_threshold else 0
+            per_model.append(
+                {
+                    "id": mid,
+                    "display_name": MODEL_DISPLAY_NAMES[mid],
+                    "available": True,
+                    "reason": None,
+                    "positive_probability": round(p_pos, 6),
+                    "prediction": pred,
+                    "label": "Long Method" if pred == 1 else "Non-smelly",
+                    "threshold": applied_threshold,
+                    "is_selected": True,
+                }
+            )
+            continue
+
+        mpath = _resolve_model_path(mid, metadata, artifacts_dir)
+        if mpath is None:
+            per_model.append(
+                {
+                    "id": mid,
+                    "display_name": MODEL_DISPLAY_NAMES[mid],
+                    "available": False,
+                    "reason": f"Saved pipeline for '{mid}' is missing.",
+                    "positive_probability": None,
+                    "prediction": None,
+                    "label": None,
+                    "threshold": applied_threshold,
+                    "is_selected": mid == selected_model_id,
+                }
+            )
+            continue
+        try:
+            pipe = _load_pipeline(mpath)
+            _cls, _pvals, p_pos = _evaluate_pipeline_proba(pipe, frame, ordered_features, mid)
+        except ModelUnavailableError as exc:
+            per_model.append(
+                {
+                    "id": mid,
+                    "display_name": MODEL_DISPLAY_NAMES[mid],
+                    "available": False,
+                    "reason": str(exc),
+                    "positive_probability": None,
+                    "prediction": None,
+                    "label": None,
+                    "threshold": applied_threshold,
+                    "is_selected": mid == selected_model_id,
+                }
+            )
+            continue
+        pred = 1 if p_pos >= applied_threshold else 0
+        per_model.append(
+            {
+                "id": mid,
+                "display_name": MODEL_DISPLAY_NAMES[mid],
+                "available": True,
+                "reason": None,
+                "positive_probability": round(p_pos, 6),
+                "prediction": pred,
+                "label": "Long Method" if pred == 1 else "Non-smelly",
+                "threshold": applied_threshold,
+                "is_selected": mid == selected_model_id,
+            }
+        )
+
+    disagreement = compute_disagreement(per_model, threshold=applied_threshold)
+    sensitivity = compute_threshold_sensitivity(
+        selected_prob_pos, applied_threshold, margin=DEFAULT_SENSITIVITY_MARGIN
+    )
+    summary_messages = build_reliability_summary(distribution, disagreement, sensitivity)
+    return {
+        "available": True,
+        "selected_model_id": selected_model_id,
+        "distribution": distribution,
+        "disagreement": disagreement,
+        "threshold_sensitivity": sensitivity,
+        "summary_messages": summary_messages,
+        "limitations": [
+            "Diagnostic indicators are reported separately — there is no composite reliability percentage or guaranteed correctness score.",
+            "Training-distribution, disagreement, and threshold-sensitivity signals are descriptive heuristics and not calibrated probabilities.",
+        ],
+    }
+
+
+def explain_offline_metrics(
+    features: dict[str, Any],
+    *,
+    model_id: str | None = None,
+    threshold: float | None = None,
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+) -> dict[str, Any]:
+    """Return exact Decision Tree explanation (or honest unavailable notice for other models)."""
+    resolved_model_id = validate_model_id(model_id)
+    applied_threshold = validate_threshold(threshold)
+    metadata = _read_json(artifacts_dir / "model_metadata.json")
+    schema = _read_json(artifacts_dir / "feature_schema.json")
+    if metadata is None or metadata.get("status") != "trained" or schema is None:
+        raise ModelUnavailableError("Offline model artifact or schema is unavailable.")
+    ordered_features = schema.get("ordered_features")
+    if not isinstance(ordered_features, list) or not ordered_features:
+        raise ModelUnavailableError("Offline feature schema does not define ordered features.")
+    ordered_values, _ordered_map = _validate_and_order_features(features, ordered_features)
+
+    if resolved_model_id != "decision_tree":
+        return explain_decision_tree(
+            None, ordered_values, ordered_features, applied_threshold, resolved_model_id
+        )
+
+    model_path = _resolve_model_path(resolved_model_id, metadata, artifacts_dir)
+    if model_path is None:
+        raise ModelUnavailableError("Saved Decision Tree pipeline is unavailable in ml/artifacts/.")
+    pipeline = _load_pipeline(model_path)
+    return explain_decision_tree(
+        pipeline, ordered_values, ordered_features, applied_threshold, resolved_model_id
+    )
+
+
+def get_reliability_diagnostics(
+    features: dict[str, Any],
+    *,
+    model_id: str | None = None,
+    threshold: float | None = None,
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+    reference_profile_path: Path | None = None,
+) -> dict[str, Any]:
+    """Return standalone Part C reliability diagnostics for a validated 19-feature vector."""
+    resolved_model_id = validate_model_id(model_id)
+    applied_threshold = validate_threshold(threshold)
+    metadata = _read_json(artifacts_dir / "model_metadata.json")
+    schema = _read_json(artifacts_dir / "feature_schema.json")
+    if metadata is None or metadata.get("status") != "trained" or schema is None:
+        raise ModelUnavailableError("Offline model artifact or schema is unavailable.")
+    ordered_features = schema.get("ordered_features")
+    if not isinstance(ordered_features, list) or not ordered_features:
+        raise ModelUnavailableError("Offline feature schema does not define ordered features.")
+    ordered_values, ordered_map = _validate_and_order_features(features, ordered_features)
+    model_path = _resolve_model_path(resolved_model_id, metadata, artifacts_dir)
+    if model_path is None:
+        raise ModelUnavailableError(
+            f"Saved model artifact for '{resolved_model_id}' is unavailable in ml/artifacts/."
+        )
+    pipeline = _load_pipeline(model_path)
+    frame = pd.DataFrame([ordered_values], columns=ordered_features)
+    _cls, _pvals, prob_pos_raw = _evaluate_pipeline_proba(
+        pipeline, frame, ordered_features, resolved_model_id
+    )
+    return _build_reliability_bundle(
+        ordered_map,
+        frame,
+        ordered_features,
+        metadata,
+        artifacts_dir,
+        resolved_model_id,
+        prob_pos_raw,
+        applied_threshold,
+        cached_selected_pipeline=pipeline,
+        reference_profile_path=reference_profile_path,
+    )
+
+
 def predict_offline_metrics(
     features: dict[str, Any],
     *,
@@ -446,68 +708,34 @@ def predict_offline_metrics(
     if not isinstance(ordered_features, list) or not ordered_features:
         raise ModelUnavailableError("Offline feature schema does not define ordered features.")
 
-    if not isinstance(features, dict):
-        raise TypeError("Features must be an object mapping feature names to numbers.")
-
-    expected = set(ordered_features)
-    provided = set(features.keys())
-    missing = [name for name in ordered_features if name not in provided]
-    extra = sorted(provided - expected)
-    if missing or extra:
-        parts = []
-        if missing:
-            parts.append(f"missing features: {', '.join(missing)}")
-        if extra:
-            parts.append(f"unexpected features: {', '.join(extra)}")
-        raise ValueError("Invalid offline feature set (" + "; ".join(parts) + ").")
-
-    ordered_values: list[float] = []
-    for name in ordered_features:
-        raw = features[name]
-        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-            raise TypeError(f"Feature '{name}' must be a finite number.")
-        val = float(raw)
-        if not math.isfinite(val):
-            raise ValueError(f"Feature '{name}' must be a finite number.")
-        ordered_values.append(val)
-
+    ordered_values, ordered_map = _validate_and_order_features(features, ordered_features)
     pipeline = _load_pipeline(model_path)
-
     frame = pd.DataFrame([ordered_values], columns=ordered_features)
-    if hasattr(pipeline, "feature_names_in_") and list(pipeline.feature_names_in_) != ordered_features:
-        raise ModelUnavailableError("Loaded model feature order does not match offline schema.")
+    classes, prob_values, prob_pos_raw = _evaluate_pipeline_proba(
+        pipeline, frame, ordered_features, resolved_model_id
+    )
 
-    if not hasattr(pipeline, "predict_proba"):
-        raise ModelUnavailableError(
-            f"Model '{resolved_model_id}' does not expose predict_proba for threshold classification."
-        )
-
-    classes_raw = getattr(pipeline, "classes_", None)
-    if classes_raw is None:
-        raise ModelUnavailableError(f"Model '{resolved_model_id}' does not expose class ordering.")
-    classes = [int(c) for c in classes_raw]
-    if 1 not in classes:
-        raise ModelUnavailableError(
-            f"Model '{resolved_model_id}' class labels {classes} do not contain positive label 1."
-        )
-
-    try:
-        probs_row = pipeline.predict_proba(frame)[0]
-    except Exception as exc:
-        raise ModelUnavailableError(f"Inference failed for model '{resolved_model_id}'.") from exc
-
-    prob_values = [float(p) for p in probs_row]
-    if len(prob_values) != len(classes) or not all(math.isfinite(p) for p in prob_values):
-        raise ModelUnavailableError(f"Model '{resolved_model_id}' returned invalid probabilities.")
-
-    pos_idx = classes.index(1)
-    prob_pos_raw = prob_values[pos_idx]
     prediction = 1 if prob_pos_raw >= applied_threshold else 0
     probabilities = {str(cls): round(prob, 6) for cls, prob in zip(classes, prob_values, strict=True)}
     default_model = (
         str(metadata.get("selected"))
         if metadata.get("selected") in SUPPORTED_MODELS
         else DEFAULT_MODEL
+    )
+
+    explanation = explain_decision_tree(
+        pipeline, ordered_values, ordered_features, applied_threshold, resolved_model_id
+    )
+    reliability = _build_reliability_bundle(
+        ordered_map,
+        frame,
+        ordered_features,
+        metadata,
+        artifacts_dir,
+        resolved_model_id,
+        prob_pos_raw,
+        applied_threshold,
+        cached_selected_pipeline=pipeline,
     )
 
     warnings = [
@@ -538,4 +766,6 @@ def predict_offline_metrics(
         "live_validated": False,
         "live_predictions_available": False,
         "warnings": warnings,
+        "explanation": explanation,
+        "reliability": reliability,
     }

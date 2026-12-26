@@ -1,0 +1,94 @@
+{
+  "evaluation_type": "descriptive_reused_holdout_audit",
+  "holdout_reused": true,
+  "holdout_note": "Descriptive evaluation on the reused 163-row holdout split strictly without tuning diagnostic thresholds. Treat small subgroups as inconclusive.",
+  "threshold": 0.5,
+  "sensitivity_margin": 0.05,
+  "iqr_multiplier": 1.5,
+  "extreme_iqr_multiplier": 3.0,
+  "total_holdout_rows": 163,
+  "default_dt_total_errors": 9,
+  "default_dt_overall_error_rate": 0.0552,
+  "subgroups": [
+    {
+      "subgroup": "outside_training_range",
+      "count": 2,
+      "pct_of_holdout": 1.23,
+      "dt_errors": 2,
+      "dt_error_rate": 1.0,
+      "note": "inconclusive (small subgroup, n < 20)"
+    },
+    {
+      "subgroup": "within_training_range",
+      "count": 161,
+      "pct_of_holdout": 98.77,
+      "dt_errors": 7,
+      "dt_error_rate": 0.0435,
+      "note": null
+    },
+    {
+      "subgroup": "outside_1_5x_iqr",
+      "count": 44,
+      "pct_of_holdout": 26.99,
+      "dt_errors": 5,
+      "dt_error_rate": 0.1136,
+      "note": null
+    },
+    {
+      "subgroup": "within_1_5x_iqr",
+      "count": 119,
+      "pct_of_holdout": 73.01,
+      "dt_errors": 4,
+      "dt_error_rate": 0.0336,
+      "note": null
+    },
+    {
+      "subgroup": "extreme_3x_iqr",
+      "count": 26,
+      "pct_of_holdout": 15.95,
+      "dt_errors": 2,
+      "dt_error_rate": 0.0769,
+      "note": null
+    },
+    {
+      "subgroup": "not_extreme_3x_iqr",
+      "count": 137,
+      "pct_of_holdout": 84.05,
+      "dt_errors": 7,
+      "dt_error_rate": 0.0511,
+      "note": null
+    },
+    {
+      "subgroup": "models_mixed",
+      "count": 16,
+      "pct_of_holdout": 9.82,
+      "dt_errors": 6,
+      "dt_error_rate": 0.375,
+      "note": "inconclusive (small subgroup, n < 20)"
+    },
+    {
+      "subgroup": "models_unanimous",
+      "count": 147,
+      "pct_of_holdout": 90.18,
+      "dt_errors": 3,
+      "dt_error_rate": 0.0204,
+      "note": null
+    },
+    {
+      "subgroup": "near_threshold_0_05",
+      "count": 0,
+      "pct_of_holdout": 0.0,
+      "dt_errors": 0,
+      "dt_error_rate": null,
+      "note": "empty subgroup"
+    },
+    {
+      "subgroup": "away_from_threshold_0_05",
+      "count": 163,
+      "pct_of_holdout": 100.0,
+      "dt_errors": 9,
+      "dt_error_rate": 0.0552,
+      "note": null
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 **Course Deliverable:** Undergraduate Machine Learning Semester Project  
 **Author / Project:** CodeDNA — Python Code Health Analyzer & Refactoring Comparison Workbench  
-**Repository Snapshot Date:** 2026-12-26 (Phase 10 — Part B on `ml-compliance` branch)
+**Repository Snapshot Date:** 2026-12-26 (Phase 11 — Part C on `ml-compliance` branch)
 
 ---
 
@@ -117,9 +117,10 @@ All experiments run identically via `.venv-phase4/bin/python -m ml.train` (with 
 
 ## 6. Verification & QA Summary
 
-- **Automated tests (Phase 10):** `81 passed, 0 failed, 0 skipped, 1 warning` (`2.40s`; includes 44 Phase 9 tests + 11 experimental Radon feature-extraction fixture tests + 26 Part B multi-model/threshold/validation/safety-gate tests).
-- **Static lint (Phase 10):** `ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` reports `All checks passed!`.
-- **Frontend build (Phase 10):** `npm --prefix frontend run build` succeeds cleanly (`2303` modules, `4.00s`; `index-CkTbCnNV.js` `820.97 kB`, `index-BgSvsDhv.css` `38.79 kB`). Existing monochromatic design system preserved unchanged; Part B controls added cleanly to `PredictionLab.jsx`, `AnalyzerPage.jsx`, and `ModelLabPage.jsx`.
+- **Automated tests (Phase 11):** `93 passed, 0 failed, 0 skipped, 1 warning` (`2.71s`; includes 81 Phase 10 tests + 12 new Part C explainability/reliability/integration tests).
+- **Static lint (Phase 11):** `ruff check backend ml/eda.py ml/train.py ml/advanced_eval.py ml/export_holdout_examples.py ml/tests` reports `All checks passed!`.
+- **Frontend build (Phase 11):** `npm --prefix frontend run build` succeeds cleanly (`2305` modules, `4.10s`; `index-BU-iClYm.js` `837.67 kB`, `index-DX9ra4FO.css` `40.79 kB`). Existing monochromatic design system preserved; `ExplainabilityPanel.jsx` and `ReliabilityPanel.jsx` integrated into `PredictionLab.jsx`.
+- **Part C advanced features:** Documented in [PART_C_ADVANCED_FEATURES.md](PART_C_ADVANCED_FEATURES.md). Exact Decision Tree path fidelity = `100%` (`163/163` leaves & paths, `815/815` threshold checks, max prob err `3.33e-7`); descriptive reliability evaluation on reused holdout shows directionally higher errors in flagged groups (`models_mixed`: `6/16 = 37.5%` vs `3/147 = 2.04%`; `outside_1_5x_iqr`: `5/44 = 11.36%` vs `4/119 = 3.36%`; `outside_training_range`: `2/2 = 100%`), with small subgroups explicitly marked inconclusive.
 - **Live feature audit:** Documented in [LIVE_FEATURE_VALIDATION.md](LIVE_FEATURE_VALIDATION.md). Mathematical identities match all 894 CSV rows, but missing source-row provenance keeps `live_validated: false` and `live_predictions_available: false`.
 - **Live HTTP verification:** static analysis/compare/evaluation routes verified via Vite proxy (`127.0.0.1:5173/api/*` → `8000`); `GET /api/evaluation/examples` and `POST /api/evaluation/predict` verified across all 6 holdout rows (including the real false negative at CSV line `19`) and `bool` rejection (`422`) on port `8011`.
 - **Manual visual QA:** Firefox checklist documented in [TEST_REPORT.md](TEST_REPORT.md) and left unchecked pending user browser verification. Automated headless browser tests were not run because Chromium/Playwright are not installed.
