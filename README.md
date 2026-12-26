@@ -103,7 +103,9 @@ See [docs/DATASET_REPORT.md](docs/DATASET_REPORT.md) for the complete provenance
 Run `.venv-phase4/bin/python -m ml.train` (seed `42`). The split reserves **163** holdout rows (`121` negative, `42` positive) and assigns **653** rows (`486` negative, `167` positive) to 5 stratified validation folds (`[131, 131, 131, 130, 130]`). Zero overlap between train and test partitions is verified automatically.
 
 - **Pre-registered selection rule:** highest 5-fold CV mean positive-class **F1**, then **MCC**, then search order.
-- **Selected model:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`, `model_version=1.0.0`).
+- **CV winner & preserved active model:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`, `model_version=1.0.0`), saved both at `ml/artifacts/models/decision_tree.joblib` and as backward-compatible `ml/artifacts/model.joblib`.
+- **All 5 fitted model pipelines saved separately** under `ml/artifacts/models/` (`logistic_regression.joblib`, `decision_tree.joblib`, `random_forest.joblib`, `knn.joblib`, `svm.joblib`), with `StandardScaler` fit strictly inside training folds for LR, KNN, and SVM.
+- **Training-only EDA:** `.venv-phase4/bin/python -m ml.eda` produces 7 charts plus `training_summary.csv` and `eda_facts.json` under `ml/artifacts/eda/` (embedded with interpretations in [ml/notebooks/long_method.ipynb](ml/notebooks/long_method.ipynb)).
 - **Training environment:** Python `3.14.10`, `scikit-learn 1.10.0`, `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `joblib 1.6.0`, `matplotlib 3.11.2`, `threadpoolctl 3.8.0`.
 
 ### 5-Fold Training Cross-Validation (Mean ± Population SD)
@@ -113,10 +115,12 @@ Run `.venv-phase4/bin/python -m ml.train` (seed `42`). The split reserves **163*
 | `majority` (baseline) | 0.7443 ± 0.0032 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 |
 | `loc_50` (baseline) | 0.7887 ± 0.0116 | 0.5493 ± 0.0161 | 0.9761 ± 0.0119 | 0.7027 ± 0.0117 | 0.6139 ± 0.0137 |
 | `logistic_regression` | 0.9327 ± 0.0146 | 0.8343 ± 0.0377 | 0.9225 ± 0.0297 | 0.8755 ± 0.0250 | 0.8321 ± 0.0342 |
-| **`decision_tree` (selected)** | **0.9526 ± 0.0139** | **0.9104 ± 0.0313** | **0.9043 ± 0.0344** | **0.9070 ± 0.0277** | **0.8755 ± 0.0370** |
+| **`decision_tree` (CV winner)** | **0.9526 ± 0.0139** | **0.9104 ± 0.0313** | **0.9043 ± 0.0344** | **0.9070 ± 0.0277** | **0.8755 ± 0.0370** |
 | `random_forest` | 0.9510 ± 0.0091 | 0.8980 ± 0.0431 | 0.9162 ± 0.0349 | 0.9056 ± 0.0163 | 0.8739 ± 0.0224 |
+| `knn` | 0.9143 ± 0.0194 | 0.8862 ± 0.0753 | 0.7729 ± 0.0601 | 0.8222 ± 0.0381 | 0.7721 ± 0.0527 |
+| `svm` | 0.9357 ± 0.0177 | 0.8198 ± 0.0452 | 0.9642 ± 0.0115 | 0.8855 ± 0.0283 | 0.8473 ± 0.0371 |
 
-### Sealed Held-Out Test Set (`n = 163`, `[[TN, FP], [FN, TP]]`)
+### Reused Held-Out Test Set (`n = 163`, `[[TN, FP], [FN, TP]]`)
 
 | Candidate | Accuracy | Precision | Recall | F1 | MCC | Confusion Matrix |
 |---|---:|---:|---:|---:|---:|---|
@@ -125,8 +129,10 @@ Run `.venv-phase4/bin/python -m ml.train` (seed `42`). The split reserves **163*
 | `logistic_regression` | 0.9448 | 0.8367 | 0.9762 | 0.9011 | 0.8680 | `[[113, 8], [1, 41]]` |
 | **`decision_tree` (selected by CV)** | **0.9448** | **0.9024** | **0.8810** | **0.8916** | **0.8546** | **`[[117, 4], [5, 37]]`** |
 | `random_forest` | 0.9632 | 0.9286 | 0.9286 | 0.9286 | 0.9038 | `[[118, 3], [3, 39]]` |
+| `knn` | 0.9264 | 0.8571 | 0.8571 | 0.8571 | 0.8076 | `[[115, 6], [6, 36]]` |
+| `svm` | 0.9448 | 0.8235 | 1.0000 | 0.9032 | 0.8731 | `[[112, 9], [0, 42]]` |
 
-*(Per the pre-registered CV selection rule, `decision_tree` is retained as `ml/artifacts/model.joblib`. `random_forest` achieved the highest holdout F1 and MCC; both are reported transparently.)*
+*(Holdout reuse disclosure: the 163-row stratified holdout split was previously evaluated during Phase 5 and is reused strictly for comparison in Phase 9; no hyperparameters or model selections were tuned against it. Per the pre-registered CV selection rule, `decision_tree` is retained as `ml/artifacts/model.joblib`.)*
 
 ---
 
@@ -185,10 +191,11 @@ CODEDNA/
 │   ├── package.json
 │   └── vite.config.js
 ├── ml/
-│   ├── artifacts/          # model.joblib, metrics.json, model_metadata.json, plots, CSVs
+│   ├── artifacts/          # model.joblib, models/*.joblib, eda/*, metrics.json, plots, CSVs
 │   ├── data/README.md      # Reproducible dataset acquisition instructions
 │   ├── notebooks/long_method.ipynb
-│   ├── tests/              # test_experiment.py, test_long_method_release.py
+│   ├── tests/              # test_experiment.py, test_long_method_release.py, test_models.py
+│   ├── eda.py              # Training-only EDA script (7 charts + summary CSV)
 │   ├── experiment_data.py
 │   ├── feature_schema.json # Live schema (blocked)
 │   ├── offline_schema.json # Published CSV 19-feature schema
@@ -274,12 +281,14 @@ Restore the raw dataset before running `ml/tests` or `ml.train` (see [ml/data/RE
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product Design](docs/DESIGN.md)
 - [Dataset Provenance Report](docs/DATASET_REPORT.md)
+- [Dataset Alternatives & Eligibility Audit](docs/DATASET_ALTERNATIVES.md)
 - [Offline ML Guide](ml/README.md)
 
 ---
 
 ## Known Limitations & Future Improvements
 
+- **Dataset count gap (unresolved):** the official Zenodo CSV contains 894 raw / 816 unique rows rather than ≥1,000 original usable records. No synthetic rows or SMOTE were used; see [docs/DATASET_ALTERNATIVES.md](docs/DATASET_ALTERNATIVES.md).
 - **Live ML inference is disabled** until the authors' supplementary extraction script or row-to-source mapping is verified (or a new source-linked, human-labeled corpus is constructed).
 - **No project-level split:** the released CSV omits project/file identifiers, so the evaluation split is stratified by class only and cannot measure cross-project generalization.
 - **No exported feature importances** in the current `ml/artifacts/metrics.json`.

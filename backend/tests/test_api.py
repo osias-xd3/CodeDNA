@@ -192,6 +192,8 @@ def test_evaluation_endpoint_reports_real_offline_artifacts():
         "logistic_regression",
         "decision_tree",
         "random_forest",
+        "knn",
+        "svm",
     }
     for metrics in body["test"].values():
         matrix = metrics["confusion_matrix"]

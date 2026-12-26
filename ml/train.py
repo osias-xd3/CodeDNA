@@ -71,8 +71,10 @@ def save_baseline_comparison(summaries):
 def candidate_grids():
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.linear_model import LogisticRegression
+    from sklearn.neighbors import KNeighborsClassifier
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC
     from sklearn.tree import DecisionTreeClassifier
 
     return {
@@ -87,6 +89,15 @@ def candidate_grids():
             Pipeline([("model", RandomForestClassifier(n_estimators=100, n_jobs=1,
                                                        random_state=SEED))]),
             {"model__max_depth": [6, None], "model__min_samples_leaf": [1, 4]}),
+        "knn": (
+            Pipeline([("scale", StandardScaler()),
+                      ("model", KNeighborsClassifier())]),
+            {"model__n_neighbors": [3, 5, 7, 11], "model__weights": ["uniform", "distance"]}),
+        "svm": (
+            Pipeline([("scale", StandardScaler()),
+                      ("model", SVC(probability=True, random_state=SEED))]),
+            {"model__C": [0.5, 1, 5, 10], "model__kernel": ["rbf", "linear"],
+             "model__class_weight": [None, "balanced"]}),
     }
 
 
@@ -124,45 +135,95 @@ def evaluate(rows, train_ids, holdout, models):
     return results
 
 
-def save_results(out, model, metadata, metrics):
+def save_results(out, models, metadata, metrics):
     import joblib
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     out.mkdir(parents=True, exist_ok=True)
+    models_dir = out / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
     names = list(metrics["test"])
     with (out / "comparison.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["candidate", "cv_f1", "cv_mcc", *METRICS])
+        writer.writerow(["candidate", "cv_f1", "cv_f1_sd", "cv_mcc", "cv_mcc_sd", *METRICS])
         for name in names:
             avg = metrics["cv"][name]["mean"]
-            writer.writerow([name, avg["f1"], avg["mcc"], *[metrics["test"][name][k] for k in METRICS]])
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
+            sd = metrics["cv"][name]["sd"]
+            writer.writerow([
+                name, avg["f1"], sd["f1"], avg["mcc"], sd["mcc"],
+                *[metrics["test"][name][k] for k in METRICS],
+            ])
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 5.4), layout="constrained")
     for ax, metric in zip(axes, ("f1", "mcc")):
         positions = range(len(names))
         ax.barh([i - .18 for i in positions], [metrics["cv"][n]["mean"][metric] for n in names],
-                height=.35, label="Training CV mean")
+                xerr=[metrics["cv"][n]["sd"][metric] for n in names],
+                height=.35, label="Training CV mean ± SD", color="#2E6F9E", ecolor="#374151")
         ax.barh([i + .18 for i in positions], [metrics["test"][n][metric] for n in names],
-                height=.35, label="Held-out test")
-        ax.set(yticks=list(positions), yticklabels=names, xlabel=metric.upper())
-        ax.legend()
+                height=.35, label="Reused holdout test", color="#C45B3B")
+        ax.set(yticks=list(positions), yticklabels=names, xlabel=metric.upper(), xlim=(0, 1.05))
+        ax.legend(frameon=False, fontsize=9)
+    fig.suptitle("Long Method Model Comparison (5-Fold CV vs. Reused Holdout)", fontsize=12)
     fig.savefig(out / "comparison.png", dpi=140)
     plt.close(fig)
-    winner = metadata["selected"]
-    matrix = metrics["test"][winner]["confusion_matrix"]
+
+    # Individual backward-compatible confusion matrix for the preserved active model
+    preserved = metadata["selected"]
+    matrix = metrics["test"][preserved]["confusion_matrix"]
     fig, ax = plt.subplots(figsize=(4, 4), layout="constrained")
     ax.imshow(matrix, cmap="Blues")
     for i in range(2):
         for j in range(2):
             ax.text(j, i, str(matrix[i][j]), ha="center", va="center",
                     color="white" if matrix[i][j] > max(map(max, matrix)) / 2 else "black")
-    ax.set(xticks=[0, 1], yticks=[0, 1], xlabel="Predicted", ylabel="Actual", title=winner)
+    ax.set(xticks=[0, 1], yticks=[0, 1], xlabel="Predicted", ylabel="Actual", title=preserved)
     fig.savefig(out / "confusion_matrix.png", dpi=140)
     plt.close(fig)
+
+    # Multi-panel confusion matrices for all 5 learned algorithms
+    learned_names = list(models.keys())
+    fig, axes = plt.subplots(1, len(learned_names), figsize=(3.2 * len(learned_names), 3.4),
+                             layout="constrained")
+    for ax, name in zip(axes, learned_names, strict=True):
+        cm = metrics["test"][name]["confusion_matrix"]
+        ax.imshow(cm, cmap="Blues")
+        vmax = max(map(max, cm))
+        for i in range(2):
+            for j in range(2):
+                ax.text(j, i, str(cm[i][j]), ha="center", va="center",
+                        fontsize=11, fontweight="bold",
+                        color="white" if cm[i][j] > vmax / 2 else "black")
+        f1_val = metrics["test"][name]["f1"]
+        ax.set(xticks=[0, 1], yticks=[0, 1], xlabel="Predicted",
+               ylabel="Actual" if name == learned_names[0] else "",
+               title=f"{name}\nF1={f1_val:.3f}")
+    fig.suptitle("Reused Holdout Confusion Matrices — All 5 Trained Models (n = 163)", fontsize=11)
+    fig.savefig(out / "confusion_matrices.png", dpi=140)
+    plt.close(fig)
+
+    # Per-fold CV F1 stability plot across all 5 learned models
+    fig, ax = plt.subplots(figsize=(8.6, 4.4), layout="constrained")
+    fold_ids = [1, 2, 3, 4, 5]
+    for name in learned_names:
+        vals = [f["f1"] for f in metrics["cv"][name]["folds"]]
+        ax.plot(fold_ids, vals, marker="o", linewidth=1.8, label=name)
+    ax.set(xticks=fold_ids, xlabel="Validation Fold", ylabel="Positive-Class F1",
+           ylim=(0.75, 1.0), title="5-Fold Training CV F1 Stability Across Learned Models")
+    ax.grid(True, linestyle="--", alpha=0.45)
+    ax.legend(frameon=False, ncol=3, fontsize=8.5, loc="lower left")
+    fig.savefig(out / "cv_folds.png", dpi=140)
+    plt.close(fig)
+
+    # Save each fitted model pipeline separately (including preprocessing scaler where used)
+    for name, pipeline in models.items():
+        joblib.dump(pipeline, models_dir / f"{name}.joblib", compress=3)
+    # Backward-compatible root artifact stays Decision Tree (documented if another model leads CV)
+    joblib.dump(models[preserved], out / "model.joblib", compress=3)
+
     for file, obj in [("metrics", metrics), ("model_metadata", metadata), ("feature_schema", OFFLINE)]:
         (out / f"{file}.json").write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n")
-    joblib.dump(model, out / "model.joblib", compress=3)
 
 
 def run():
@@ -200,12 +261,31 @@ def run():
     winner, best, searches, models = fit_candidates(rows, folds)
     cv.update({name: trial["cv"] for name, trial in best.items()})
     test = evaluate(rows, train_ids, holdout, models)
-    metadata.update(status="trained", selected=winner, selected_parameters=best[winner]["params"],
-                    versions={name: version(name) for name in packages})
+    # Preserve Decision Tree as root model.joblib for backward compatibility with existing API/UI.
+    preserved = "decision_tree" if "decision_tree" in models else winner
+    metadata.update(
+        status="trained",
+        selected=preserved,
+        selected_parameters=best[preserved]["params"],
+        cv_winner=winner,
+        cv_winner_parameters=best[winner]["params"],
+        prediction_model_preserved=preserved,
+        saved_models={name: f"models/{name}.joblib" for name in models},
+        best_parameters={name: trial["params"] for name, trial in best.items()},
+        holdout_reused=True,
+        holdout_reuse_note=(
+            "The 163-row stratified holdout split was previously evaluated during Phase 5 and is "
+            "reused strictly for comparison here; no hyperparameters or model selections were tuned "
+            "against it."
+        ),
+        versions={name: version(name) for name in packages},
+    )
     metrics = {"positive_label": 1, "cv": cv, "search": searches, "test": test,
-               "confusion_matrix_order": [0, 1]}
-    save_results(OUT, models[winner], metadata, metrics)
-    print("Selected", winner, "\n", json.dumps(test, indent=2))
+               "confusion_matrix_order": [0, 1], "holdout_reused": True}
+    save_results(OUT, models, metadata, metrics)
+    print("CV winner:", winner, best[winner]["params"])
+    print("Preserved root model.joblib:", preserved, best[preserved]["params"])
+    print(json.dumps(test, indent=2))
     return metadata, metrics
 
 

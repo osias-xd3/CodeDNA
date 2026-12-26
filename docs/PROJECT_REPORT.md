@@ -2,13 +2,13 @@
 
 **Course Deliverable:** Undergraduate Machine Learning Semester Project  
 **Author / Project:** CodeDNA — Python Code Health Analyzer & Refactoring Comparison Workbench  
-**Repository Snapshot Date:** 2026-12-25
+**Repository Snapshot Date:** 2026-12-26 (Phase 9 — `ml-compliance` branch)
 
 ---
 
 ## 1. Abstract
 
-CodeDNA is a local full-stack web application and offline machine learning study for analyzing Python source code quality and detecting Long Method code smells. The live system performs safe, non-executing static analysis using Python's `ast` module, Radon complexity/maintainability metrics, and isolated Ruff linting, returning line-level findings, rule-based refactoring suggestions, and a versioned heuristic health score (`static-v1`). Alongside the live workbench, a reproducible offline ML pipeline evaluates Logistic Regression, Decision Tree, and Random Forest classifiers against two baselines (`majority` and `loc_50`) on the verified Sandouka–Aljamaan (2023) Python Long Method dataset. Across five stratified cross-validation folds, `decision_tree` (`max_depth=6`, `min_samples_leaf=5`) achieved the highest mean F1 (`0.9070 ± 0.0277`, MCC `0.8755 ± 0.0370`), outperforming the 50-line heuristic baseline by `+0.2043` F1, and achieved `0.8916` F1 (`0.8546` MCC) on the untouched 163-row holdout test set. Because the published dataset lacks source-row links and extraction code needed to prove parity with live AST slicing, CodeDNA explicitly separates offline ML evaluation from live inference (`live_validated: false`, `live_predictions_available: false`).
+CodeDNA is a local full-stack web application and offline machine learning study for analyzing Python source code quality and detecting Long Method code smells. The live system performs safe, non-executing static analysis using Python's `ast` module, Radon complexity/maintainability metrics, and isolated Ruff linting, returning line-level findings, rule-based refactoring suggestions, and a versioned heuristic health score (`static-v1`). Alongside the live workbench, a reproducible offline ML pipeline evaluates five classifiers — Logistic Regression, Decision Tree, Random Forest, K-Nearest Neighbors, and Support Vector Machine — against two baselines (`majority` and `loc_50`) on the verified Sandouka–Aljamaan (2023) Python Long Method dataset. Across five stratified cross-validation folds, `decision_tree` (`max_depth=6`, `min_samples_leaf=5`) achieved the highest mean F1 (`0.9070 ± 0.0277`, MCC `0.8755 ± 0.0370`), outperforming the 50-line heuristic baseline by `+0.2043` F1, and achieved `0.8916` F1 (`0.8546` MCC) on the reused 163-row holdout test set. All five fitted pipelines are persisted separately under `ml/artifacts/models/`. Because the published dataset contains 894 raw (816 unique) rows and lacks source-row links and extraction code needed to prove parity with live AST slicing, CodeDNA explicitly documents the dataset eligibility gap (`docs/DATASET_ALTERNATIVES.md`) and separates offline ML evaluation from live inference (`live_validated: false`, `live_predictions_available: false`).
 
 ---
 
@@ -70,17 +70,22 @@ Students and developers often rely on ad hoc code reviews to spot unused imports
 
 ## 5. Modeling Methodology & Experimental Results
 
-All experiments run identically via `.venv-phase4/bin/python -m ml.train` and are documented in [ml/notebooks/long_method.ipynb](../ml/notebooks/long_method.ipynb).
+All experiments run identically via `.venv-phase4/bin/python -m ml.train` (with training-only EDA via `.venv-phase4/bin/python -m ml.eda`) and are documented in [ml/notebooks/long_method.ipynb](../ml/notebooks/long_method.ipynb).
 
+- **Training-only EDA (`ml/artifacts/eda/`):** 7 charts (`01_class_distribution.png` through `07_lloc_vs_bugs_by_class.png`) plus `training_summary.csv` and `eda_facts.json` computed strictly on the 653-row training partition. Key observations: zero missing values, heavy right-skew spanning five orders of magnitude (justifying `StandardScaler` for LR/KNN/SVM), `134` Non-smelly rows with `loc >= 50` (explaining `loc_50`'s `0.5493` CV precision), and strongest target correlations on `scloc` (`ρ = 0.7152`) and `lloc` (`ρ = 0.6908`).
+- **Dataset alternatives audit:** See [DATASET_ALTERNATIVES.md](DATASET_ALTERNATIVES.md). No public, independently labeled, Radon-compatible Python Long Method dataset with ≥1,000 original usable records was found.
 - **Baselines:**
   - `majority`: predicts the training fold's majority class.
   - `loc_50`: fixed threshold rule predicting positive when `loc >= 50`.
-- **Learned Families (grid search on the same 5 folds):**
-  - `logistic_regression`: `StandardScaler` + `LogisticRegression(max_iter=3000, random_state=42)` over `C ∈ {0.1, 1, 10}`, `class_weight ∈ {None, "balanced"}`.
-  - `decision_tree`: `DecisionTreeClassifier(random_state=42)` over `max_depth ∈ {3, 6, None}`, `min_samples_leaf ∈ {2, 5}`.
-  - `random_forest`: `RandomForestClassifier(n_estimators=100, n_jobs=1, random_state=42)` over `max_depth ∈ {6, None}`, `min_samples_leaf ∈ {1, 4}`.
+- **Learned Families (grid search on the same 5 folds; scaling inside folds where required):**
+  - `logistic_regression`: `StandardScaler` + `LogisticRegression(max_iter=3000, random_state=42)` over `C ∈ {0.1, 1, 10}`, `class_weight ∈ {None, "balanced"}` (best: `C=1, class_weight="balanced"`).
+  - `decision_tree`: `DecisionTreeClassifier(random_state=42)` over `max_depth ∈ {3, 6, None}`, `min_samples_leaf ∈ {2, 5}` (best: `max_depth=6, min_samples_leaf=5`).
+  - `random_forest`: `RandomForestClassifier(n_estimators=100, n_jobs=1, random_state=42)` over `max_depth ∈ {6, None}`, `min_samples_leaf ∈ {1, 4}` (best: `max_depth=6, min_samples_leaf=1`).
+  - `knn`: `StandardScaler` + `KNeighborsClassifier()` over `n_neighbors ∈ {3, 5, 7, 11}`, `weights ∈ {"uniform", "distance"}` (best: `n_neighbors=5, weights="distance"`).
+  - `svm`: `StandardScaler` + `SVC(probability=True, random_state=42)` over `C ∈ {0.5, 1, 5, 10}`, `kernel ∈ {"rbf", "linear"}`, `class_weight ∈ {None, "balanced"}` (best: `C=1, kernel="linear", class_weight="balanced"`).
 - **Selection Criterion (fixed before holdout evaluation):** highest mean validation F1, breaking ties with mean MCC, then declared search order.
-- **Selected Model:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`).
+- **CV Winner & Preserved Root Model:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`). All 5 fitted pipelines are stored under `ml/artifacts/models/*.joblib`.
+- **Holdout reuse disclosure:** The 163-row stratified holdout split was evaluated in Phase 5 and is **reused strictly for comparison** in Phase 9 (`holdout_reused: true`).
 
 ### 5-Fold Cross-Validation Summary (Mean ± Population SD)
 
@@ -89,28 +94,32 @@ All experiments run identically via `.venv-phase4/bin/python -m ml.train` and ar
 | `majority` | 0.7443 ± 0.0032 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 |
 | `loc_50` | 0.7887 ± 0.0116 | 0.5493 ± 0.0161 | 0.9761 ± 0.0119 | 0.7027 ± 0.0117 | 0.6139 ± 0.0137 |
 | `logistic_regression` | 0.9327 ± 0.0146 | 0.8343 ± 0.0377 | 0.9225 ± 0.0297 | 0.8755 ± 0.0250 | 0.8321 ± 0.0342 |
-| **`decision_tree` (selected)** | **0.9526 ± 0.0139** | **0.9104 ± 0.0313** | **0.9043 ± 0.0344** | **0.9070 ± 0.0277** | **0.8755 ± 0.0370** |
+| **`decision_tree` (CV winner)** | **0.9526 ± 0.0139** | **0.9104 ± 0.0313** | **0.9043 ± 0.0344** | **0.9070 ± 0.0277** | **0.8755 ± 0.0370** |
 | `random_forest` | 0.9510 ± 0.0091 | 0.8980 ± 0.0431 | 0.9162 ± 0.0349 | 0.9056 ± 0.0163 | 0.8739 ± 0.0224 |
+| `knn` | 0.9143 ± 0.0194 | 0.8862 ± 0.0753 | 0.7729 ± 0.0601 | 0.8222 ± 0.0381 | 0.7721 ± 0.0527 |
+| `svm` | 0.9357 ± 0.0177 | 0.8198 ± 0.0452 | 0.9642 ± 0.0115 | 0.8855 ± 0.0283 | 0.8473 ± 0.0371 |
 
-### Sealed Held-Out Test Results (`n = 163`)
+### Reused Held-Out Test Results (`n = 163`)
 
 | Model | Accuracy | Precision | Recall | F1 | MCC | TN | FP | FN | TP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `majority` | 0.7423 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 121 | 0 | 42 | 0 |
 | `loc_50` | 0.7914 | 0.5556 | 0.9524 | 0.7018 | 0.6059 | 89 | 32 | 2 | 40 |
 | `logistic_regression` | 0.9448 | 0.8367 | 0.9762 | 0.9011 | 0.8680 | 113 | 8 | 1 | 41 |
-| **`decision_tree` (selected)** | **0.9448** | **0.9024** | **0.8810** | **0.8916** | **0.8546** | **117** | **4** | **5** | **37** |
+| **`decision_tree` (selected by CV)** | **0.9448** | **0.9024** | **0.8810** | **0.8916** | **0.8546** | **117** | **4** | **5** | **37** |
 | `random_forest` | 0.9632 | 0.9286 | 0.9286 | 0.9286 | 0.9038 | 118 | 3 | 3 | 39 |
+| `knn` | 0.9264 | 0.8571 | 0.8571 | 0.8571 | 0.8076 | 115 | 6 | 6 | 36 |
+| `svm` | 0.9448 | 0.8235 | 1.0000 | 0.9032 | 0.8731 | 112 | 9 | 0 | 42 |
 
-**Interpretation:** All three learned models substantially outperform the `loc >= 50` rule on precision, F1, and MCC, reducing false positives from `32` down to `3–8` while retaining high recall (`0.881–0.976`). Although `random_forest` scored highest on the single holdout split, `decision_tree` was legitimately selected by the pre-registered CV criterion and is preserved as `ml/artifacts/model.joblib` (verified by exact holdout replay).
+**Interpretation:** All five learned models substantially outperform the `loc >= 50` rule on precision, F1, and MCC, reducing false positives from `32` down to `3–9`. `svm` achieves the highest CV recall (`0.9642 ± 0.0115`) and catches every positive on the reused holdout (`FN = 0`), while `knn` trails on recall (`0.7729 ± 0.0601` CV) due to distance dilution across 19 correlated, skewed metrics. Although `random_forest` scored highest on the single reused holdout split, `decision_tree` remains legitimately selected by the pre-registered CV criterion and is preserved as `ml/artifacts/model.joblib` (verified by exact holdout replay alongside all 4 sibling pipelines).
 
 ---
 
 ## 6. Verification & QA Summary
 
-- **Automated tests:** `40 passed, 0 failed, 0 skipped, 1 warning` (`1.92s`; backend static analysis, API integration including `ML Prediction Lab` validation/missing-artifact/reversed-order parity, and ML split/release tests).
-- **Static lint:** `ruff check backend ml/export_holdout_examples.py` reports `All checks passed!`.
-- **Frontend build:** `npm --prefix frontend run build` succeeds cleanly (`2239` modules, `3.75s`; `index-DdFGdgwH.js` `760.99 kB`).
+- **Automated tests (Phase 9):** `44 passed, 0 failed, 0 skipped, 1 warning` (`2.27s`; backend static analysis, API integration including 7-candidate evaluation check & `ML Prediction Lab`, and ML split/release/saved-pipeline/EDA checks).
+- **Static lint (Phase 9):** `ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` reports `All checks passed!`.
+- **Frontend build (Phase 9 sanity check):** `npm --prefix frontend run build` succeeds cleanly (`2303` modules, `4.19s`; `index-AjKsU4Fb.js` `814.43 kB`, `index-CVw694ts.css` `37.98 kB`). No frontend design files were modified in Phase 9.
 - **Live HTTP verification:** static analysis/compare/evaluation routes verified via Vite proxy (`127.0.0.1:5173/api/*` → `8000`); `GET /api/evaluation/examples` and `POST /api/evaluation/predict` verified across all 6 holdout rows (including the real false negative at CSV line `19`) and `bool` rejection (`422`) on port `8011`.
 - **Manual visual QA:** Firefox checklist documented in [TEST_REPORT.md](TEST_REPORT.md) and left unchecked pending user browser verification. Automated headless browser tests were not run because Chromium/Playwright are not installed.
 

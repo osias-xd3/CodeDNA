@@ -1,0 +1,35 @@
+{
+  "training_rows": 653,
+  "class_counts": {
+    "0": 486,
+    "1": 167
+  },
+  "loc_clean_median": 31.0,
+  "loc_long_median": 107.0,
+  "loc_clean_p75": 52.75,
+  "loc_long_p25": 73.0,
+  "loc_gt_50_clean_count": 134,
+  "loc_lt_50_long_count": 4,
+  "top_target_correlations": {
+    "scloc": 0.7152,
+    "lloc": 0.6908,
+    "loc": 0.6482,
+    "bugs": 0.6054,
+    "volume": 0.6054,
+    "length": 0.6046
+  },
+  "lowest_target_correlations": {
+    "multi_comments": 0.1915,
+    "blanks": 0.3999,
+    "single_comments": 0.4176
+  },
+  "charts": [
+    "01_class_distribution.png",
+    "02_loc_distribution.png",
+    "03_correlation_heatmap.png",
+    "04_loc_by_class.png",
+    "05_volume_vs_difficulty.png",
+    "06_feature_target_correlation.png",
+    "07_lloc_vs_bugs_by_class.png"
+  ]
+}

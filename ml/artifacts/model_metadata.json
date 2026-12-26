@@ -881,6 +881,44 @@
     "model__max_depth": 6,
     "model__min_samples_leaf": 5
   },
+  "cv_winner": "decision_tree",
+  "cv_winner_parameters": {
+    "model__max_depth": 6,
+    "model__min_samples_leaf": 5
+  },
+  "prediction_model_preserved": "decision_tree",
+  "saved_models": {
+    "logistic_regression": "models/logistic_regression.joblib",
+    "decision_tree": "models/decision_tree.joblib",
+    "random_forest": "models/random_forest.joblib",
+    "knn": "models/knn.joblib",
+    "svm": "models/svm.joblib"
+  },
+  "best_parameters": {
+    "logistic_regression": {
+      "model__C": 1,
+      "model__class_weight": "balanced"
+    },
+    "decision_tree": {
+      "model__max_depth": 6,
+      "model__min_samples_leaf": 5
+    },
+    "random_forest": {
+      "model__max_depth": 6,
+      "model__min_samples_leaf": 1
+    },
+    "knn": {
+      "model__n_neighbors": 5,
+      "model__weights": "distance"
+    },
+    "svm": {
+      "model__C": 1,
+      "model__class_weight": "balanced",
+      "model__kernel": "linear"
+    }
+  },
+  "holdout_reused": true,
+  "holdout_reuse_note": "The 163-row stratified holdout split was previously evaluated during Phase 5 and is reused strictly for comparison here; no hyperparameters or model selections were tuned against it.",
   "versions": {
     "scikit-learn": "1.10.0",
     "numpy": "2.5.5",

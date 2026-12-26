@@ -26,8 +26,16 @@ Mean positive-class validation F1 determines the winning configuration within ea
 
 On successful training, `ml/artifacts/` contains the selected fitted pipeline in `model.joblib`, metrics and search results, split and version metadata, the offline input schema, a comparison CSV, a comparison plot and the selected model's test confusion matrix. A run missing training dependencies records the completed baseline CV results, explicitly unavailable model status and a null test result. It exits with an error before any test evaluation.
 
-## Current workspace run
+## Current workspace run (Phase 9 — `ml-compliance` branch)
 
-All five release and experiment checks passed. `matplotlib 3.11.2` was installed in `.venv-phase4` (CPython `3.14.10`, `scikit-learn 1.10.0`, `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `joblib 1.6.0`), and `.venv-phase4/bin/python -m ml.train` completed cleanly, producing `model.joblib`, `metrics.json`, `model_metadata.json`, `comparison.csv`, `comparison.png`, and `confusion_matrix.png` in `ml/artifacts/`. Selected model by pre-registered 5-fold CV mean F1 (then MCC): `decision_tree` (`max_depth=6`, `min_samples_leaf=5`; CV F1 `0.9070`, MCC `0.8755`; holdout F1 `0.8916`, MCC `0.8546`). `live_validated` remains `false` because source-extraction parity is unverified.
+All 9 ML tests (`ml/tests/test_experiment.py`, `ml/tests/test_long_method_release.py`, `ml/tests/test_models.py`) pass. Training-only EDA runs via `.venv-phase4/bin/python -m ml.eda` and writes 7 charts plus `training_summary.csv` and `eda_facts.json` under `ml/artifacts/eda/`.
 
-`ml/notebooks/long_method.ipynb` outputs were populated from the verified `.venv-phase4` run (cells 1–3 executed in-process; cells 4–5 populated from the saved `ml/artifacts/` outputs and PNG images because `jupyter`/`nbconvert` are not installed in `.venv-phase4`).
+`.venv-phase4/bin/python -m ml.train` runs in `.venv-phase4` (CPython `3.14.10`, `scikit-learn 1.10.0`, `numpy 2.5.5`, `scipy 1.18.1`, `pandas 3.1.2`, `joblib 1.6.0`, `matplotlib 3.11.2`, `threadpoolctl 3.8.0`) and evaluates **5 learned pipelines** (`logistic_regression`, `decision_tree`, `random_forest`, `knn`, `svm`) plus **2 non-ML baselines** (`majority`, `loc_50`). All 5 fitted pipelines (including `StandardScaler` inside training folds for LR, KNN, and SVM) are persisted separately under `ml/artifacts/models/*.joblib`.
+
+- **CV winner & preserved root `model.joblib`:** `decision_tree` (`max_depth=6`, `min_samples_leaf=5`; CV F1 `0.9070 ± 0.0277`, MCC `0.8755 ± 0.0370`; reused holdout F1 `0.8916`, MCC `0.8546`).
+- **Additional plots generated:** `ml/artifacts/confusion_matrices.png` (5-model grid) and `ml/artifacts/cv_folds.png` (per-fold CV F1 stability).
+- **Holdout reuse disclosure:** `holdout_reused: true` — the 163-row stratified holdout split was evaluated in Phase 5 and is reused strictly for comparison in Phase 9, never for tuning or model selection.
+- **Dataset eligibility gap:** See [docs/DATASET_ALTERNATIVES.md](../docs/DATASET_ALTERNATIVES.md). No public, independently labeled, Radon-compatible Python Long Method dataset with ≥1,000 original usable rows was found; the existing 894-row / 816-unique Zenodo CSV is preserved unchanged.
+- **Live inference status:** `live_validated: false`, `live_predictions_available: false`.
+
+`ml/notebooks/long_method.ipynb` contains 35 cells (13 executed code cells, 10 embedded PNGs, 0 error outputs) covering training-only EDA, descriptive statistics, preprocessing rationale, all 5 models + 2 baselines, exact `.joblib` replay verification, and compliance disclosures. All code cells were executed sequentially in-process with `.venv-phase4/bin/python` (because `jupyter`/`nbconvert`/`ipykernel` are not installed in `.venv-phase4`), and cell 1 includes an `IPython.display` fallback for interactive Jupyter runs.

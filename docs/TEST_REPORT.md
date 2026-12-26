@@ -1,3 +1,20 @@
+# Test & Audit Report (Phase 7 Baseline + Phase 9 Core ML Update)
+
+**Phase 9 Update (`ml-compliance` branch, 2026-12-26):**
+
+| Check | Command | Result |
+|---|---|---|
+| Backend & ML tests | `.venv-phase4/bin/python -m pytest backend/tests ml/tests -v` | **44 passed, 0 failed, 0 skipped, 1 warning** (`2.27s`) |
+| Ruff lint (backend + ML) | `.venv-phase4/bin/python -m ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` | **All checks passed!** |
+| Frontend build (sanity) | `npm --prefix frontend run build` | **Passed** (`2303` modules, `4.19s`; `index-CVw694ts.css` 37.98 kB, `index-AjKsU4Fb.js` 814.43 kB; no frontend files modified) |
+| Saved pipelines replay | `ml/tests/test_models.py` | **Exact match** on all 5 saved pipelines (`logistic_regression`, `decision_tree`, `random_forest`, `knn`, `svm`) vs. `metrics.json`, plus root `model.joblib` == `models/decision_tree.joblib` |
+| EDA & disclosures | `ml/tests/test_models.py` | All 7 training-only EDA PNGs verified (`training_rows == 653`), `holdout_reused: true`, `live_validated: false`, train/holdout disjoint |
+| Notebook execution | `ml/notebooks/long_method.ipynb` | 35 cells (13 code cells executed in-process in `.venv-phase4`, 10 embedded PNGs, 0 error outputs; `jupyter`/`nbconvert` not installed) |
+
+*Historical Phase 7 baseline record follows unchanged (manual Firefox checklist remains unchecked pending user browser verification):*
+
+---
+
 # Phase 7 Test & Audit Report
 
 **Date:** 2026-12-25  
