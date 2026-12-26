@@ -33,7 +33,11 @@ Developers and students writing Python often introduce maintainability issues (u
 - **Analyzer (`POST /api/analyze`):** Line-numbered UTF-8 code editor, `.py` file upload (extension/UTF-8/100 KiB validation), built-in sample files (`redundant.py`, `complex.py`, `clean.py`, `invalid.py.txt`), SVG health-score gauge with penalty breakdown, LOC/function/class/complexity/MI readouts, jump-to-line findings list with severity filters, grouped recommendations, located syntax error reporting, partial-tool-failure handling, and explicit ML-unavailable notice.
 - **Compare (`POST /api/compare`):** Dual Before/After editors with `.py` uploads, built-in refactoring pairs, Swap/Reset/Clear controls, color-coded signed metric deltas (`—` when unavailable), severity deltas, rule-level resolved/introduced diff table, qualified-name function matching (`matched`, `added`, `removed`, `ambiguous`), and an explicit behavioral-equivalence disclaimer.
 - **Model Lab (`GET /api/evaluation`, `GET /api/evaluation/examples`, `POST /api/evaluation/predict`):** Real artifacts loaded directly from `ml/artifacts/` — dataset provenance, class distribution chart, segmented **Held-Out Test** vs **5-Fold CV Mean** toggle, Recharts model comparison chart and 4-decimal metrics table, interactive 2×2 confusion matrix, offline 19-feature schema, honest unavailable notice for feature importance, environment versions, known limitations, and the interactive **ML Prediction Lab** (*“Metric-based ML classification demonstration.”*) over 6 deterministic sealed holdout rows (`ml/artifacts/holdout_examples.json`).
-- **API Status (`GET /api/health`):** Live connection badge in the header.
+- **API Endpoints (`GET /api/evaluation/models`, `POST /api/evaluation/predict`, `POST /api/analyze`):**
+  - `GET /api/evaluation/models` lists all 5 allowlisted saved pipelines (`decision_tree` default, `logistic_regression`, `random_forest`, `knn`, `svm`), real availability status, and CV/reused-holdout summaries loaded from `ml/artifacts/`.
+  - `POST /api/evaluation/predict` accepts optional `model_id` (default `"decision_tree"`) and `threshold` (`0.00–1.00`, default `0.50`). Returns `positive_probability` (using `pipeline.classes_` ordering), unchanged `probabilities`, applied `threshold`, final `prediction` (`1` iff `prob_pos >= threshold`), `warnings`, and `live_validated: false`.
+  - `POST /api/analyze` accepts optional `model_id` and `threshold` (validated strictly against the allowlist and `[0.0, 1.0]`), returns `ml_config`, and keeps `live_predictions_available: false` and `predictions: []` until live feature parity is established.
+- **Live Feature Validation Audit:** See [docs/LIVE_FEATURE_VALIDATION.md](docs/LIVE_FEATURE_VALIDATION.md) and [`backend/app/analysis/features.py`](backend/app/analysis/features.py) for the 19-feature compatibility matrix, Radon `6.0.1` empirical checks against all 894 CSV rows, and 10-fixture test results.
 
 ---
 
@@ -160,9 +164,10 @@ Formula: `max(0, 100 - 5*low - 10*medium - 20*high)` after deduplicating by exac
 | `GET /api/health` | Liveness check (`{"status": "ok", "stage": "phase5"}`) |
 | `POST /api/analyze` | Analyzes `{code, filename?}`; returns metrics, findings, `recommendations`, `model_status`, `live_predictions_available: false`, `predictions: []` (`422` on `InputError`; `200` with `status: "invalid"` on syntax error) |
 | `POST /api/compare` | Compares `{before, after, before_filename?, after_filename?}`; returns both snapshots, signed `deltas`, qualified-name `function_comparison`, and behavioral-equivalence note |
-| `GET /api/evaluation` | Returns real offline evaluation data and availability flags loaded from `ml/artifacts/` |
+| `GET /api/evaluation` | Returns real offline evaluation data, `models` catalog, `holdout_reused: true`, and availability flags loaded from `ml/artifacts/` |
+| `GET /api/evaluation/models` | Lists all 5 allowlisted saved pipelines (`decision_tree` default, `logistic_regression`, `random_forest`, `knn`, `svm`), availability, and CV/test summaries |
 | `GET /api/evaluation/examples` | Returns 6 deterministically exported sealed holdout rows (`ml/artifacts/holdout_examples.json`, CC BY 4.0) |
-| `POST /api/evaluation/predict` | Runs the fitted offline Decision Tree pipeline on exact 19 numeric tabular features (**"Metric-based ML classification demonstration."**; `live_validated: false`, `live_predictions_available: false`) |
+| `POST /api/evaluation/predict` | Runs the selected allowlisted pipeline (`model_id`, default `decision_tree`) on exact 19 numeric tabular features with adjustable `threshold` (`0.00–1.00`, default `0.50`; `live_validated: false`, `live_predictions_available: false`) |
 
 Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`.
 
@@ -282,6 +287,7 @@ Restore the raw dataset before running `ml/tests` or `ml.train` (see [ml/data/RE
 - [Product Design](docs/DESIGN.md)
 - [Dataset Provenance Report](docs/DATASET_REPORT.md)
 - [Dataset Alternatives & Eligibility Audit](docs/DATASET_ALTERNATIVES.md)
+- [Live Feature Validation Report (Phase 10)](docs/LIVE_FEATURE_VALIDATION.md)
 - [Offline ML Guide](ml/README.md)
 
 ---

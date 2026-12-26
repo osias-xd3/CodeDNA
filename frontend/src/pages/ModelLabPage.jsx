@@ -18,6 +18,8 @@ const CANDIDATE_LABELS = {
   logistic_regression: 'Logistic Regression',
   decision_tree: 'Decision Tree',
   random_forest: 'Random Forest',
+  knn: 'K-Nearest Neighbors',
+  svm: 'Support Vector Machine',
 };
 
 const BASELINE_KEYS = new Set(['majority', 'loc_50']);
@@ -339,7 +341,9 @@ export default function ModelLabPage({ isActive = true }) {
                 </h2>
                 <p className="mt-1 text-[13px] text-ink-muted">
                   {viewMode === 'test'
-                    ? 'Evaluated once on the untouched stratified holdout partition.'
+                    ? data.holdout_reused
+                      ? 'Reused stratified holdout split (Phase 5 baseline) for comparison only — never used for tuning.'
+                      : 'Evaluated once on the untouched stratified holdout partition.'
                     : 'Ranked by mean positive-class F1 across five stratified training folds.'}
                 </p>
               </div>
@@ -514,7 +518,11 @@ export default function ModelLabPage({ isActive = true }) {
             </div>
           </section>
 
-          <PredictionLab offlineModelAvailable={Boolean(data.offline_model_available)} />
+          <PredictionLab
+            offlineModelAvailable={Boolean(data.offline_model_available)}
+            availableModels={data.models || []}
+            defaultModelId={data.default_model || data.selected_model || 'decision_tree'}
+          />
 
           {/* Provenance & Limitations */}
           <section id="provenance" className="border-t border-border pt-10 space-y-5">

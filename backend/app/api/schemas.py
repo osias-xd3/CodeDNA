@@ -9,6 +9,18 @@ class AnalyzeRequest(BaseModel):
         max_length=255,
         description="Optional display filename; never opened on disk.",
     )
+    model_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Optional allowlisted ML model identifier (defaults to decision_tree).",
+    )
+    threshold: StrictFloat | StrictInt | None = Field(
+        default=None,
+        allow_inf_nan=False,
+        ge=0.0,
+        le=1.0,
+        description="Optional classification threshold in [0.0, 1.0] (defaults to 0.50).",
+    )
 
 
 class CompareRequest(BaseModel):
@@ -22,4 +34,16 @@ class OfflinePredictRequest(BaseModel):
     features: dict[str, StrictFloat | StrictInt] = Field(
         ...,
         description="Exact 19 offline tabular features from ml/offline_schema.json.",
+    )
+    model_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Optional allowlisted ML model identifier (defaults to decision_tree).",
+    )
+    threshold: StrictFloat | StrictInt | None = Field(
+        default=None,
+        allow_inf_nan=False,
+        ge=0.0,
+        le=1.0,
+        description="Optional classification threshold in [0.0, 1.0] (defaults to 0.50).",
     )

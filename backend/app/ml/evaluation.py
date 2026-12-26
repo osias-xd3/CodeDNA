@@ -1,4 +1,6 @@
-"""Read-only loader and offline inference helper for trusted local artifacts in ml/artifacts/."""
+"""Read-only loader and offline multi-model inference for trusted artifacts in ml/artifacts/."""
+from __future__ import annotations
+
 import json
 import math
 from pathlib import Path
@@ -13,9 +15,32 @@ DEFAULT_LIVE_SCHEMA_PATH = REPO_ROOT / "ml" / "feature_schema.json"
 
 OFFLINE_DEMO_LABEL = "Metric-based ML classification demonstration."
 
+SUPPORTED_MODELS: tuple[str, ...] = (
+    "decision_tree",
+    "logistic_regression",
+    "random_forest",
+    "knn",
+    "svm",
+)
+
+MODEL_DISPLAY_NAMES: dict[str, str] = {
+    "decision_tree": "Decision Tree",
+    "logistic_regression": "Logistic Regression",
+    "random_forest": "Random Forest",
+    "knn": "K-Nearest Neighbors",
+    "svm": "Support Vector Machine",
+}
+
+DEFAULT_MODEL = "decision_tree"
+DEFAULT_THRESHOLD = 0.50
+
+# In-memory cache keyed by (resolved_path, st_mtime_ns, st_size).
+_PIPELINE_CACHE: dict[tuple[str, int, int], Any] = {}
+
 
 class ModelUnavailableError(RuntimeError):
     """Raised when trusted local model artifacts are missing or unreadable."""
+
 
 _EXPECTED_ARTIFACTS = (
     "model.joblib",
@@ -27,6 +52,8 @@ _EXPECTED_ARTIFACTS = (
     "comparison.csv",
     "comparison.png",
     "confusion_matrix.png",
+    "confusion_matrices.png",
+    "cv_folds.png",
     "holdout_examples.json",
 )
 
@@ -42,7 +69,14 @@ def _read_json(path: Path) -> dict[str, Any] | None:
 def _present_artifacts(artifacts_dir: Path) -> list[str]:
     if not artifacts_dir.is_dir():
         return []
-    return [name for name in _EXPECTED_ARTIFACTS if (artifacts_dir / name).is_file()]
+    present = [name for name in _EXPECTED_ARTIFACTS if (artifacts_dir / name).is_file()]
+    models_dir = artifacts_dir / "models"
+    if models_dir.is_dir():
+        for name in SUPPORTED_MODELS:
+            rel = f"models/{name}.joblib"
+            if (artifacts_dir / rel).is_file():
+                present.append(rel)
+    return present
 
 
 def _live_schema_state(live_schema_path: Path) -> tuple[bool, str]:
@@ -57,6 +91,148 @@ def _live_schema_state(live_schema_path: Path) -> tuple[bool, str]:
         )
         return False, str(reason)
     return True, "Live feature schema verified."
+
+
+def validate_model_id(model_id: str | None) -> str:
+    """Validate requested model identifier strictly against the allowlist."""
+    if model_id is None:
+        return DEFAULT_MODEL
+    if not isinstance(model_id, str) or model_id not in SUPPORTED_MODELS:
+        allowed = ", ".join(SUPPORTED_MODELS)
+        raise ValueError(f"Unsupported model_id '{model_id}'. Allowed values: {allowed}.")
+    return model_id
+
+
+def validate_threshold(threshold: float | None) -> float:
+    """Validate classification threshold as a finite float within [0.0, 1.0]."""
+    if threshold is None:
+        return DEFAULT_THRESHOLD
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+        raise TypeError("Threshold must be a finite number between 0.0 and 1.0.")
+    val = float(threshold)
+    if not math.isfinite(val):
+        raise ValueError("Threshold must be a finite number between 0.0 and 1.0.")
+    if val < 0.0 or val > 1.0:
+        raise ValueError("Threshold must be between 0.0 and 1.0 inclusive.")
+    return val
+
+
+def _resolve_model_path(
+    model_id: str,
+    metadata: dict[str, Any],
+    artifacts_dir: Path,
+) -> Path | None:
+    """Resolve a model artifact path strictly inside trusted local artifacts_dir."""
+    root = artifacts_dir.resolve()
+    saved_models = metadata.get("saved_models")
+    candidates: list[Path] = []
+    if isinstance(saved_models, dict) and isinstance(saved_models.get(model_id), str):
+        candidates.append(artifacts_dir / saved_models[model_id])
+    # Fallback only for the preserved root model when metadata matches.
+    if model_id == metadata.get("selected", DEFAULT_MODEL):
+        candidates.append(artifacts_dir / "model.joblib")
+
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if not resolved.is_relative_to(root):
+            continue
+        if resolved.is_file():
+            return resolved
+    return None
+
+
+def _load_pipeline(model_path: Path) -> Any:
+    """Load a trusted local Joblib pipeline with mtime/size-aware caching."""
+    try:
+        resolved = model_path.resolve()
+        stat = resolved.stat()
+    except OSError as exc:
+        raise ModelUnavailableError(f"Trusted model artifact is inaccessible: {model_path.name}.") from exc
+    cache_key = (str(resolved), stat.st_mtime_ns, stat.st_size)
+    if cache_key in _PIPELINE_CACHE:
+        return _PIPELINE_CACHE[cache_key]
+    try:
+        pipeline = joblib.load(resolved)
+    except Exception as exc:
+        raise ModelUnavailableError(f"Failed to load trusted model artifact '{model_path.name}'.") from exc
+    _PIPELINE_CACHE[cache_key] = pipeline
+    return pipeline
+
+
+def list_models(
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+    live_schema_path: Path = DEFAULT_LIVE_SCHEMA_PATH,
+) -> dict[str, Any]:
+    """Expose availability, display names, and real evaluation summaries for all 5 models."""
+    metadata = _read_json(artifacts_dir / "model_metadata.json")
+    metrics = _read_json(artifacts_dir / "metrics.json")
+    live_schema_ready, _live_reason = _live_schema_state(live_schema_path)
+
+    training_status = str(metadata.get("status") or "unavailable") if metadata else "unavailable"
+    is_trained = metadata is not None and training_status == "trained"
+    default_model = (
+        str(metadata.get("selected"))
+        if metadata and metadata.get("selected") in SUPPORTED_MODELS
+        else DEFAULT_MODEL
+    )
+    best_params = metadata.get("best_parameters") if metadata and isinstance(metadata.get("best_parameters"), dict) else {}
+    cv_data = metrics.get("cv") if metrics and isinstance(metrics.get("cv"), dict) else {}
+    test_data = metrics.get("test") if metrics and isinstance(metrics.get("test"), dict) else {}
+
+    models: list[dict[str, Any]] = []
+    for model_id in SUPPORTED_MODELS:
+        resolved = _resolve_model_path(model_id, metadata, artifacts_dir) if is_trained else None
+        available = resolved is not None
+        if not is_trained:
+            reason = "Offline trained artifacts are unavailable in ml/artifacts/."
+        elif not available:
+            reason = f"Saved pipeline for '{model_id}' is missing from ml/artifacts/."
+        else:
+            reason = None
+
+        rel_path: str | None = None
+        if resolved is not None:
+            try:
+                rel_path = resolved.relative_to(artifacts_dir.resolve()).as_posix()
+            except ValueError:
+                rel_path = resolved.name
+
+        cv_entry = cv_data.get(model_id)
+        cv_summary = (
+            {"mean": cv_entry.get("mean"), "sd": cv_entry.get("sd")}
+            if isinstance(cv_entry, dict)
+            else None
+        )
+        test_entry = test_data.get(model_id) if isinstance(test_data.get(model_id), dict) else None
+
+        models.append(
+            {
+                "id": model_id,
+                "display_name": MODEL_DISPLAY_NAMES[model_id],
+                "is_default": model_id == default_model,
+                "available": available,
+                "reason": reason,
+                "artifact_path": rel_path,
+                "best_parameters": best_params.get(model_id),
+                "cv_summary": cv_summary,
+                "test_summary": test_entry,
+            }
+        )
+
+    live_validated = bool(metadata.get("live_validated", False)) and live_schema_ready if metadata else False
+    any_available = any(m["available"] for m in models)
+    return {
+        "default_model": default_model,
+        "default_threshold": DEFAULT_THRESHOLD,
+        "offline_model_available": any_available,
+        "live_validated": live_validated,
+        "live_predictions_available": any_available and live_validated,
+        "holdout_reused": bool(metadata.get("holdout_reused", False)) if metadata else False,
+        "models": models,
+    }
 
 
 def get_model_status(
@@ -142,6 +318,7 @@ def get_evaluation(
 ) -> dict[str, Any]:
     """Return real saved offline evaluation metrics or an explicit unavailable payload."""
     model_status = get_model_status(artifacts_dir=artifacts_dir, live_schema_path=live_schema_path)
+    models_payload = list_models(artifacts_dir=artifacts_dir, live_schema_path=live_schema_path)
     metadata = _read_json(artifacts_dir / "model_metadata.json")
     metrics = _read_json(artifacts_dir / "metrics.json")
     offline_schema = _read_json(artifacts_dir / "feature_schema.json")
@@ -156,6 +333,11 @@ def get_evaluation(
             "confusion_matrix_order": None,
             "cv": None,
             "test": None,
+            "models": models_payload["models"],
+            "default_model": models_payload["default_model"],
+            "default_threshold": DEFAULT_THRESHOLD,
+            "holdout_reused": False,
+            "holdout_reuse_note": None,
             "artifacts_directory": "ml/artifacts",
         }
 
@@ -202,6 +384,11 @@ def get_evaluation(
         "confusion_matrix_order": metrics.get("confusion_matrix_order", [0, 1]),
         "cv": _summarize_cv(metrics.get("cv")),
         "test": test_metrics if has_test_eval else None,
+        "models": models_payload["models"],
+        "default_model": models_payload["default_model"],
+        "default_threshold": DEFAULT_THRESHOLD,
+        "holdout_reused": bool(metadata.get("holdout_reused", False)),
+        "holdout_reuse_note": metadata.get("holdout_reuse_note"),
         "artifacts_directory": "ml/artifacts",
     }
 
@@ -233,20 +420,26 @@ def get_holdout_examples(
 
 def predict_offline_metrics(
     features: dict[str, Any],
+    *,
+    model_id: str | None = None,
+    threshold: float | None = None,
     artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
 ) -> dict[str, Any]:
-    """Run the trusted offline Decision Tree pipeline on ordered tabular features."""
-    model_path = artifacts_dir / "model.joblib"
+    """Run a selected trusted offline pipeline on ordered 19-feature tabular inputs."""
+    resolved_model_id = validate_model_id(model_id)
+    applied_threshold = validate_threshold(threshold)
+
     metadata = _read_json(artifacts_dir / "model_metadata.json")
     schema = _read_json(artifacts_dir / "feature_schema.json")
-    if (
-        not model_path.is_file()
-        or metadata is None
-        or metadata.get("status") != "trained"
-        or schema is None
-    ):
+    if metadata is None or metadata.get("status") != "trained" or schema is None:
         raise ModelUnavailableError(
             "Offline trained model artifact or feature schema is unavailable in ml/artifacts/."
+        )
+
+    model_path = _resolve_model_path(resolved_model_id, metadata, artifacts_dir)
+    if model_path is None:
+        raise ModelUnavailableError(
+            f"Saved model artifact for '{resolved_model_id}' is unavailable in ml/artifacts/."
         )
 
     ordered_features = schema.get("ordered_features")
@@ -278,32 +471,71 @@ def predict_offline_metrics(
             raise ValueError(f"Feature '{name}' must be a finite number.")
         ordered_values.append(val)
 
-    try:
-        pipeline = joblib.load(model_path)
-    except Exception as exc:  # pragma: no cover - defensive artifact guard
-        raise ModelUnavailableError("Failed to load trusted offline model artifact.") from exc
+    pipeline = _load_pipeline(model_path)
 
     frame = pd.DataFrame([ordered_values], columns=ordered_features)
     if hasattr(pipeline, "feature_names_in_") and list(pipeline.feature_names_in_) != ordered_features:
         raise ModelUnavailableError("Loaded model feature order does not match offline schema.")
 
-    prediction = int(pipeline.predict(frame)[0])
-    probabilities: dict[str, float] | None = None
-    if hasattr(pipeline, "predict_proba"):
-        probs = pipeline.predict_proba(frame)[0]
-        classes = list(getattr(pipeline, "classes_", [0, 1]))
-        probabilities = {str(int(cls)): round(float(prob), 6) for cls, prob in zip(classes, probs, strict=True)}
+    if not hasattr(pipeline, "predict_proba"):
+        raise ModelUnavailableError(
+            f"Model '{resolved_model_id}' does not expose predict_proba for threshold classification."
+        )
+
+    classes_raw = getattr(pipeline, "classes_", None)
+    if classes_raw is None:
+        raise ModelUnavailableError(f"Model '{resolved_model_id}' does not expose class ordering.")
+    classes = [int(c) for c in classes_raw]
+    if 1 not in classes:
+        raise ModelUnavailableError(
+            f"Model '{resolved_model_id}' class labels {classes} do not contain positive label 1."
+        )
+
+    try:
+        probs_row = pipeline.predict_proba(frame)[0]
+    except Exception as exc:
+        raise ModelUnavailableError(f"Inference failed for model '{resolved_model_id}'.") from exc
+
+    prob_values = [float(p) for p in probs_row]
+    if len(prob_values) != len(classes) or not all(math.isfinite(p) for p in prob_values):
+        raise ModelUnavailableError(f"Model '{resolved_model_id}' returned invalid probabilities.")
+
+    pos_idx = classes.index(1)
+    prob_pos_raw = prob_values[pos_idx]
+    prediction = 1 if prob_pos_raw >= applied_threshold else 0
+    probabilities = {str(cls): round(prob, 6) for cls, prob in zip(classes, prob_values, strict=True)}
+    default_model = (
+        str(metadata.get("selected"))
+        if metadata.get("selected") in SUPPORTED_MODELS
+        else DEFAULT_MODEL
+    )
+
+    warnings = [
+        "Metric-based offline demonstration only; live Python source-code ML inference remains disabled.",
+        "Predicted probabilities are model estimates, not guaranteed confidence or correctness.",
+    ]
+    if metadata.get("holdout_reused"):
+        warnings.append(
+            "Comparison holdout split (n = 163) was reused from Phase 5; models were selected on 5-fold training CV only."
+        )
 
     return {
         "prediction": prediction,
         "label": "Long Method" if prediction == 1 else "Non-smelly",
+        "positive_probability": round(prob_pos_raw, 6),
         "probabilities": probabilities,
+        "threshold": applied_threshold,
+        "model_id": resolved_model_id,
+        "display_name": MODEL_DISPLAY_NAMES[resolved_model_id],
+        "default_model": default_model,
         "model_version": metadata.get("model_version"),
-        "selected_model": metadata.get("selected"),
+        "selected_model": resolved_model_id,
         "feature_schema_version": schema.get("version"),
         "ordered_features": ordered_features,
         "scope": "offline_table_only",
         "demo_label": OFFLINE_DEMO_LABEL,
+        "prediction_available": True,
         "live_validated": False,
         "live_predictions_available": False,
+        "warnings": warnings,
     }

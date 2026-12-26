@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { analyzeCode } from '../api/client.js';
+import { analyzeCode, fetchModels } from '../api/client.js';
 import AnimatedButton from '../components/AnimatedButton.jsx';
 import CodeEditor from '../components/CodeEditor.jsx';
 import MetricDisplay from '../components/MetricDisplay.jsx';
@@ -13,11 +13,22 @@ import { animateChildren } from '../motion/anime.js';
 import { formatMetric, maxComplexity, readPythonFile } from '../utils/format.js';
 
 const DEFAULT_EXAMPLE = STATIC_EXAMPLES[0];
+const DEFAULT_THRESHOLD = 0.5;
+const FALLBACK_MODELS = [
+  { id: 'decision_tree', display_name: 'Decision Tree', is_default: true, available: true },
+  { id: 'logistic_regression', display_name: 'Logistic Regression', is_default: false, available: false },
+  { id: 'random_forest', display_name: 'Random Forest', is_default: false, available: false },
+  { id: 'knn', display_name: 'K-Nearest Neighbors', is_default: false, available: false },
+  { id: 'svm', display_name: 'Support Vector Machine', is_default: false, available: false },
+];
 
 export default function AnalyzerPage({ onOpenModelLab }) {
   const [code, setCode] = useState(DEFAULT_EXAMPLE.code);
   const [filename, setFilename] = useState(DEFAULT_EXAMPLE.filename);
   const [activeExampleId, setActiveExampleId] = useState(DEFAULT_EXAMPLE.id);
+  const [selectedModel, setSelectedModel] = useState('decision_tree');
+  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
+  const [modelsMeta, setModelsMeta] = useState(null);
   const [lastSubmitted, setLastSubmitted] = useState(null);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -27,6 +38,22 @@ export default function AnalyzerPage({ onOpenModelLab }) {
   const [highlightedLine, setHighlightedLine] = useState(null);
   const fileInputRef = useRef(null);
   const resultsRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchModels(controller.signal)
+      .then((payload) => {
+        setModelsMeta(payload);
+        if (payload?.default_model) setSelectedModel(payload.default_model);
+      })
+      .catch(() => {
+        // Keep fallback options silently if API is temporarily offline.
+      });
+    return () => controller.abort();
+  }, []);
+
+  const modelOptions = modelsMeta?.models?.length ? modelsMeta.models : FALLBACK_MODELS;
+  const activeModelMeta = modelOptions.find((m) => m.id === selectedModel) || null;
 
   const isStale = result !== null && lastSubmitted !== code;
 
@@ -52,7 +79,12 @@ export default function AnalyzerPage({ onOpenModelLab }) {
 
     setLoading(true);
     try {
-      const data = await analyzeCode({ code: targetCode, filename: targetFilename || null });
+      const data = await analyzeCode({
+        code: targetCode,
+        filename: targetFilename || null,
+        model_id: selectedModel,
+        threshold,
+      });
       setResult(data);
       setLastSubmitted(targetCode);
       setSeverityFilter('all');
@@ -325,25 +357,81 @@ export default function AnalyzerPage({ onOpenModelLab }) {
 
               <div
                 data-reveal-item
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-bg/60 px-5 py-2.5 text-[12px]"
+                className="flex flex-col gap-2.5 border-b border-border bg-bg/60 px-5 py-3 text-[12px]"
               >
-                <span className="text-ink-muted">
-                  <span
-                    className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle"
-                    aria-hidden="true"
-                  />
-                  {liveUnavailable
-                    ? 'Live ML classification unvalidated — offline study in Model Lab'
-                    : result.model_status?.reason}
-                </span>
-                <button
-                  type="button"
-                  onClick={onOpenModelLab}
-                  className="inline-flex items-center gap-1 font-medium text-ink hover:underline cursor-pointer shrink-0"
-                >
-                  Model Lab
-                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-ink-muted">
+                    <span
+                      className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle"
+                      aria-hidden="true"
+                    />
+                    {liveUnavailable
+                      ? 'Live ML unvalidated — static analysis only (try selected model on dataset rows in Model Lab)'
+                      : result.model_status?.reason}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenModelLab}
+                    className="inline-flex items-center gap-1 font-medium text-ink hover:underline cursor-pointer shrink-0"
+                  >
+                    Model Lab
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-2">
+                  <label className="flex items-center gap-2 text-[11px] text-ink-dim">
+                    <span>ML Model</span>
+                    <select
+                      aria-label="Select ML model"
+                      value={selectedModel}
+                      onChange={(e) => setSelectedModel(e.target.value)}
+                      className="rounded-[2px] border border-border-strong bg-surface px-2 py-1 font-mono text-[11.5px] text-ink"
+                    >
+                      {modelOptions.map((m) => (
+                        <option key={m.id} value={m.id} disabled={!m.available}>
+                          {m.display_name}
+                          {m.is_default ? ' — Default' : ''}
+                          {!m.available ? ' (unavailable)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-[11px] text-ink-dim">
+                    <span>Threshold</span>
+                    <input
+                      aria-label="Classification threshold"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={threshold}
+                      onChange={(e) => setThreshold(Number(e.target.value))}
+                      className="w-24 accent-[#F5F5F5] cursor-pointer"
+                    />
+                    <span className="font-mono text-[11.5px] tabular-nums text-ink">
+                      {threshold.toFixed(2)}
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setThreshold(DEFAULT_THRESHOLD)}
+                    disabled={Math.abs(threshold - DEFAULT_THRESHOLD) < 1e-9}
+                    className="text-[11px] text-ink-dim hover:text-ink disabled:opacity-40 cursor-pointer"
+                  >
+                    Reset
+                  </button>
+
+                  {result.ml_config && (
+                    <span className="ml-auto font-mono text-[10.5px] text-ink-dim">
+                      Sent: {result.ml_config.display_name} @{' '}
+                      {Number(result.ml_config.threshold).toFixed(2)} ·{' '}
+                      {activeModelMeta?.available === false ? 'unavailable' : 'offline only'}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Inspector tabs */}

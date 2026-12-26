@@ -314,7 +314,7 @@ def test_offline_predict_validation_and_unavailable(tmp_path, monkeypatch):
     # HTTP 503 when artifact unavailable
     from app.api import routes
 
-    def _fail(_features):
+    def _fail(_features, **_kwargs):
         raise ModelUnavailableError("Artifact missing.")
 
     monkeypatch.setattr(routes, "predict_offline_metrics", _fail)

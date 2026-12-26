@@ -1,4 +1,16 @@
-# Test & Audit Report (Phase 7 Baseline + Phase 9 Core ML Update)
+# Test & Audit Report (Phase 7 Baseline + Phase 9 & 10 Updates)
+
+**Phase 10 Update — Part B Multi-Model & Threshold Controls (`ml-compliance` branch, 2026-12-26):**
+
+| Check | Command | Result |
+|---|---|---|
+| Backend & ML tests | `.venv-phase4/bin/python -m pytest backend/tests ml/tests -q` | **81 passed, 0 failed, 0 skipped, 1 warning** (`2.40s`; includes 44 Phase 9 + 11 feature extractor + 26 Part B tests) |
+| Ruff lint (backend + ML) | `.venv-phase4/bin/python -m ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` | **All checks passed!** |
+| Frontend build | `npm --prefix frontend run build` | **Passed** (`2303` modules, `4.00s`; `index-BgSvsDhv.css` 38.79 kB, `index-CkTbCnNV.js` 820.97 kB) |
+| Frontend API client contract | Node mock-`fetch` check on `frontend/src/api/client.js` | **Passed** (`GET /api/evaluation/models`, `model_id`/`threshold` on `/api/analyze` and `/api/evaluation/predict`, default `decision_tree`/`0.5`) |
+| Live multi-model replay | `TestClient` on CSV line `19` (actual `1`) across all 5 models | `decision_tree`: `0.142857` (flips `0→1` at `0.14`), `logistic_regression`: `0.999655`, `random_forest`: `0.589628`, `knn`: `0.338815`, `svm`: `0.999985` |
+| Feature compatibility audit | `docs/LIVE_FEATURE_VALIDATION.md` | 19/19 Radon identities verified; source-boundary provenance remains unavailable → `live_validated: false`, `live_predictions_available: false` |
+| Browser visual verification | Manual Firefox checklist | **Pending** (not automated; Chromium/Playwright unavailable) |
 
 **Phase 9 Update (`ml-compliance` branch, 2026-12-26):**
 

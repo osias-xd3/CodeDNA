@@ -2,7 +2,7 @@
 
 **Course Deliverable:** Undergraduate Machine Learning Semester Project  
 **Author / Project:** CodeDNA — Python Code Health Analyzer & Refactoring Comparison Workbench  
-**Repository Snapshot Date:** 2026-12-26 (Phase 9 — `ml-compliance` branch)
+**Repository Snapshot Date:** 2026-12-26 (Phase 10 — Part B on `ml-compliance` branch)
 
 ---
 
@@ -117,9 +117,10 @@ All experiments run identically via `.venv-phase4/bin/python -m ml.train` (with 
 
 ## 6. Verification & QA Summary
 
-- **Automated tests (Phase 9):** `44 passed, 0 failed, 0 skipped, 1 warning` (`2.27s`; backend static analysis, API integration including 7-candidate evaluation check & `ML Prediction Lab`, and ML split/release/saved-pipeline/EDA checks).
-- **Static lint (Phase 9):** `ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` reports `All checks passed!`.
-- **Frontend build (Phase 9 sanity check):** `npm --prefix frontend run build` succeeds cleanly (`2303` modules, `4.19s`; `index-AjKsU4Fb.js` `814.43 kB`, `index-CVw694ts.css` `37.98 kB`). No frontend design files were modified in Phase 9.
+- **Automated tests (Phase 10):** `81 passed, 0 failed, 0 skipped, 1 warning` (`2.40s`; includes 44 Phase 9 tests + 11 experimental Radon feature-extraction fixture tests + 26 Part B multi-model/threshold/validation/safety-gate tests).
+- **Static lint (Phase 10):** `ruff check backend ml/eda.py ml/train.py ml/export_holdout_examples.py ml/tests` reports `All checks passed!`.
+- **Frontend build (Phase 10):** `npm --prefix frontend run build` succeeds cleanly (`2303` modules, `4.00s`; `index-CkTbCnNV.js` `820.97 kB`, `index-BgSvsDhv.css` `38.79 kB`). Existing monochromatic design system preserved unchanged; Part B controls added cleanly to `PredictionLab.jsx`, `AnalyzerPage.jsx`, and `ModelLabPage.jsx`.
+- **Live feature audit:** Documented in [LIVE_FEATURE_VALIDATION.md](LIVE_FEATURE_VALIDATION.md). Mathematical identities match all 894 CSV rows, but missing source-row provenance keeps `live_validated: false` and `live_predictions_available: false`.
 - **Live HTTP verification:** static analysis/compare/evaluation routes verified via Vite proxy (`127.0.0.1:5173/api/*` → `8000`); `GET /api/evaluation/examples` and `POST /api/evaluation/predict` verified across all 6 holdout rows (including the real false negative at CSV line `19`) and `bool` rejection (`422`) on port `8011`.
 - **Manual visual QA:** Firefox checklist documented in [TEST_REPORT.md](TEST_REPORT.md) and left unchecked pending user browser verification. Automated headless browser tests were not run because Chromium/Playwright are not installed.
 

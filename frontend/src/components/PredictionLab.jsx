@@ -51,9 +51,24 @@ const FEATURE_HINTS = {
   bugs: 'Estimated delivered bugs',
 };
 
+const DEFAULT_THRESHOLD = 0.5;
+
+const FALLBACK_MODELS = [
+  { id: 'decision_tree', display_name: 'Decision Tree', is_default: true, available: true },
+  { id: 'logistic_regression', display_name: 'Logistic Regression', is_default: false, available: false },
+  { id: 'random_forest', display_name: 'Random Forest', is_default: false, available: false },
+  { id: 'knn', display_name: 'K-Nearest Neighbors', is_default: false, available: false },
+  { id: 'svm', display_name: 'Support Vector Machine', is_default: false, available: false },
+];
+
 function formatInputValue(num) {
   if (num === null || num === undefined) return '';
   return String(num);
+}
+
+function formatThreshold(val) {
+  const num = Number(val);
+  return Number.isFinite(num) ? num.toFixed(2) : '0.50';
 }
 
 function featuresMatchExample(inputs, example) {
@@ -66,15 +81,32 @@ function featuresMatchExample(inputs, example) {
   return true;
 }
 
-export default function PredictionLab({ offlineModelAvailable = false }) {
+export default function PredictionLab({
+  offlineModelAvailable = false,
+  availableModels = [],
+  defaultModelId = 'decision_tree',
+}) {
+  const modelOptions = useMemo(
+    () => (Array.isArray(availableModels) && availableModels.length > 0 ? availableModels : FALLBACK_MODELS),
+    [availableModels]
+  );
+
   const [bundle, setBundle] = useState(null);
   const [loadingExamples, setLoadingExamples] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [selectedId, setSelectedId] = useState('');
+  const [selectedModel, setSelectedModel] = useState(defaultModelId);
+  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [inputs, setInputs] = useState({});
   const [predicting, setPredicting] = useState(false);
   const [predictError, setPredictError] = useState(null);
   const [prediction, setPrediction] = useState(null);
+
+  useEffect(() => {
+    setSelectedModel((prev) =>
+      modelOptions.some((m) => m.id === prev) ? prev : defaultModelId
+    );
+  }, [modelOptions, defaultModelId]);
 
   const loadExamples = useCallback(async (signal) => {
     setLoadingExamples(true);
@@ -111,6 +143,11 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
     [bundle, selectedId]
   );
 
+  const activeModelMeta = useMemo(
+    () => modelOptions.find((m) => m.id === selectedModel) || null,
+    [modelOptions, selectedModel]
+  );
+
   const isUnmodified = useMemo(
     () => featuresMatchExample(inputs, activeExample),
     [inputs, activeExample]
@@ -129,6 +166,12 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
     setPredictError(null);
   };
 
+  const handleSelectModel = (modelId) => {
+    setSelectedModel(modelId);
+    setPrediction(null);
+    setPredictError(null);
+  };
+
   const handleInputChange = (name, value) => {
     setInputs((prev) => ({ ...prev, [name]: value }));
     setPrediction(null);
@@ -137,10 +180,18 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
 
   const handleReset = () => {
     if (activeExample) handleSelectExample(activeExample.id);
+    setSelectedModel(defaultModelId);
+    setThreshold(DEFAULT_THRESHOLD);
   };
 
   const handlePredict = async () => {
     setPredictError(null);
+    if (activeModelMeta && !activeModelMeta.available) {
+      setPredictError(
+        activeModelMeta.reason || `Model '${selectedModel}' is currently unavailable.`
+      );
+      return;
+    }
     const ordered = bundle?.ordered_features || [...LINE_FEATURES, ...HALSTEAD_FEATURES];
     const numericFeatures = {};
     for (const key of ordered) {
@@ -159,7 +210,10 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
 
     setPredicting(true);
     try {
-      const res = await predictOfflineMetrics(numericFeatures);
+      const res = await predictOfflineMetrics(numericFeatures, {
+        model_id: selectedModel,
+        threshold,
+      });
       setPrediction(res);
     } catch (err) {
       setPredictError(err.message || 'Offline inference failed.');
@@ -173,12 +227,30 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
   const halsteadKeys = HALSTEAD_FEATURES.filter((k) => orderedFeatures.includes(k));
 
   const probNeg = prediction?.probabilities?.['0'];
-  const probPos = prediction?.probabilities?.['1'];
+  const probPos =
+    prediction?.positive_probability !== undefined
+      ? prediction.positive_probability
+      : prediction?.probabilities?.['1'];
+
+  // Avoid API calls while dragging the slider: preview locally against the returned probability.
+  const isThresholdPreview =
+    prediction !== null && Math.abs(threshold - Number(prediction.threshold ?? DEFAULT_THRESHOLD)) > 1e-9;
+  const effectivePrediction =
+    prediction === null
+      ? null
+      : isThresholdPreview && typeof probPos === 'number'
+        ? probPos >= threshold
+          ? 1
+          : 0
+        : prediction.prediction;
+  const effectiveLabel =
+    effectivePrediction === 1 ? 'Long Method' : effectivePrediction === 0 ? 'Non-smelly' : '—';
+
   const matchesTruth =
-    prediction !== null &&
+    effectivePrediction !== null &&
     isUnmodified &&
     activeExample !== null &&
-    prediction.prediction === activeExample.label;
+    effectivePrediction === activeExample.label;
 
   return (
     <section
@@ -195,10 +267,10 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
         </h3>
         <p className="max-w-2xl text-[13px] text-ink-muted leading-relaxed">
           <span className="font-medium text-ink">Metric-based ML classification demonstration.</span>{' '}
-          Runs the fitted Decision Tree pipeline (
-          <code className="font-mono text-[12px] text-ink">ml/artifacts/model.joblib</code>) on 19
-          tabular metrics. Live Python source classification remains disabled (
-          <code className="font-mono text-[12px]">live_validated: false</code>,{' '}
+          Runs any saved pipeline under{' '}
+          <code className="font-mono text-[12px] text-ink">ml/artifacts/models/</code> on 19 tabular
+          metrics with an adjustable classification threshold. Live Python source classification
+          remains disabled (<code className="font-mono text-[12px]">live_validated: false</code>,{' '}
           <code className="font-mono text-[12px]">live_predictions_available: false</code>).
         </p>
       </div>
@@ -219,6 +291,7 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
         </NoticeBanner>
       ) : (
         <div className="border border-border bg-surface">
+          {/* Primary row & action bar */}
           <div className="flex flex-col gap-3 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-3">
               <label htmlFor="holdout-example-select" className="text-[12px] text-ink-dim">
@@ -254,7 +327,11 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset
               </button>
-              <AnimatedButton size="sm" onClick={handlePredict} disabled={predicting}>
+              <AnimatedButton
+                size="sm"
+                onClick={handlePredict}
+                disabled={predicting || (activeModelMeta && !activeModelMeta.available)}
+              >
                 {predicting ? (
                   <span className="inline-flex items-center gap-1.5">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -267,6 +344,67 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
             </div>
           </div>
 
+          {/* Model selection & threshold control bar */}
+          <div className="grid grid-cols-1 gap-4 border-b border-border bg-bg/50 px-4 py-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] lg:items-center">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="prediction-model-select" className="text-[11px] uppercase tracking-[0.06em] text-ink-dim">
+                ML Model
+              </label>
+              <select
+                id="prediction-model-select"
+                value={selectedModel}
+                onChange={(e) => handleSelectModel(e.target.value)}
+                className="rounded-[2px] border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-[12px] text-ink"
+              >
+                {modelOptions.map((model) => (
+                  <option key={model.id} value={model.id} disabled={!model.available}>
+                    {model.display_name}
+                    {model.is_default ? ' — Default' : ''}
+                    {!model.available ? ' (unavailable)' : ''}
+                  </option>
+                ))}
+              </select>
+              {activeModelMeta && !activeModelMeta.available && (
+                <p className="text-[11px] text-warn">{activeModelMeta.reason}</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="prediction-threshold-slider" className="text-[11px] uppercase tracking-[0.06em] text-ink-dim">
+                  Classification threshold
+                </label>
+                <div className="flex items-center gap-2 font-mono text-[12px] tabular-nums">
+                  <span className="text-ink">{formatThreshold(threshold)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setThreshold(DEFAULT_THRESHOLD)}
+                    disabled={Math.abs(threshold - DEFAULT_THRESHOLD) < 1e-9}
+                    className="text-[11px] text-ink-dim hover:text-ink disabled:opacity-40 disabled:cursor-default cursor-pointer transition-colors"
+                  >
+                    Reset 0.50
+                  </button>
+                </div>
+              </div>
+              <input
+                id="prediction-threshold-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={threshold}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+                className="w-full accent-[#F5F5F5] cursor-pointer"
+                aria-valuetext={`${formatThreshold(threshold)} probability cutoff`}
+              />
+              <p className="text-[11px] text-ink-dim leading-snug">
+                Lower threshold increases sensitivity (more Long Method detections); higher threshold
+                reduces positive predictions. Changing threshold updates classification only — not
+                the model probability.
+              </p>
+            </div>
+          </div>
+
           {predictError && (
             <NoticeBanner variant="critical" title="Prediction error" className="border-b border-border">
               {predictError}
@@ -274,82 +412,101 @@ export default function PredictionLab({ offlineModelAvailable = false }) {
           )}
 
           {prediction && (
-            <div className="grid grid-cols-1 divide-y divide-border border-b border-border bg-elevated md:grid-cols-3 md:divide-y-0 md:divide-x">
-              <div className="px-4 py-4">
-                <p className="text-[11px] text-ink-dim">Prediction ({prediction.selected_model})</p>
-                <p
-                  className={`mt-1.5 font-mono text-[19px] font-medium ${
-                    prediction.prediction === 1 ? 'text-warn' : 'text-ink'
-                  }`}
-                >
-                  {prediction.prediction} · {prediction.label}
-                </p>
-                <p className="mt-1 font-mono text-[11px] text-ink-dim">
-                  {prediction.scope} · live_validated: {String(prediction.live_validated)}
-                </p>
-              </div>
+            <div className="border-b border-border bg-elevated">
+              <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-y-0 md:divide-x">
+                <div className="px-4 py-4">
+                  <p className="text-[11px] text-ink-dim">
+                    {prediction.display_name || prediction.selected_model} · threshold{' '}
+                    <span className="font-mono tabular-nums text-ink-muted">
+                      {formatThreshold(threshold)}
+                    </span>
+                  </p>
+                  <p
+                    className={`mt-1.5 font-mono text-[19px] font-medium ${
+                      effectivePrediction === 1 ? 'text-warn' : 'text-ink'
+                    }`}
+                  >
+                    {effectivePrediction} · {effectiveLabel}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-ink-dim">
+                    {isThresholdPreview
+                      ? `Preview from server p=${typeof probPos === 'number' ? probPos.toFixed(4) : '—'} — click Run prediction to confirm`
+                      : `Confirmed · ${prediction.scope} · live_validated: ${String(prediction.live_validated)}`}
+                  </p>
+                </div>
 
-              <div className="px-4 py-4 space-y-2">
-                <p className="text-[11px] text-ink-dim">Class probabilities (predict_proba)</p>
-                <div className="space-y-1.5 font-mono text-[11.5px] tabular-nums">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-16 text-ink-muted shrink-0">0 Clean</span>
-                    <div className="h-[5px] flex-1 bg-bg overflow-hidden">
-                      <div
-                        className="h-full bg-ink transition-[width] duration-300"
-                        style={{ width: `${(probNeg || 0) * 100}%` }}
-                      />
+                <div className="px-4 py-4 space-y-2">
+                  <p className="text-[11px] text-ink-dim">Class probabilities (predict_proba)</p>
+                  <div className="space-y-1.5 font-mono text-[11.5px] tabular-nums">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-16 text-ink-muted shrink-0">0 Clean</span>
+                      <div className="h-[5px] flex-1 bg-bg overflow-hidden">
+                        <div
+                          className="h-full bg-ink transition-[width] duration-300"
+                          style={{ width: `${(probNeg || 0) * 100}%` }}
+                        />
+                      </div>
+                      <span className="w-12 text-right text-ink">
+                        {probNeg !== undefined ? `${(probNeg * 100).toFixed(1)}%` : '—'}
+                      </span>
                     </div>
-                    <span className="w-12 text-right text-ink">
-                      {probNeg !== undefined ? `${(probNeg * 100).toFixed(1)}%` : '—'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-16 text-ink-muted shrink-0">1 Long</span>
-                    <div className="h-[5px] flex-1 bg-bg overflow-hidden">
-                      <div
-                        className="h-full bg-ink-dim transition-[width] duration-300"
-                        style={{ width: `${(probPos || 0) * 100}%` }}
-                      />
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-16 text-ink-muted shrink-0">1 Long</span>
+                      <div className="relative h-[5px] flex-1 bg-bg overflow-hidden">
+                        <div
+                          className="h-full bg-ink-dim transition-[width] duration-300"
+                          style={{ width: `${(probPos || 0) * 100}%` }}
+                        />
+                        <div
+                          className="absolute inset-y-0 w-px bg-warn"
+                          style={{ left: `${Math.min(100, Math.max(0, threshold * 100))}%` }}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <span className="w-12 text-right text-ink">
+                        {probPos !== undefined ? `${(probPos * 100).toFixed(1)}%` : '—'}
+                      </span>
                     </div>
-                    <span className="w-12 text-right text-ink">
-                      {probPos !== undefined ? `${(probPos * 100).toFixed(1)}%` : '—'}
-                    </span>
                   </div>
                 </div>
-              </div>
 
-              <div className="px-4 py-4">
-                <p className="text-[11px] text-ink-dim">Dataset ground truth</p>
-                {isUnmodified && activeExample ? (
-                  <div className="mt-1.5 space-y-1">
-                    <p className="font-mono text-[14px] text-ink">
-                      {activeExample.label} · {activeExample.label_name}
+                <div className="px-4 py-4">
+                  <p className="text-[11px] text-ink-dim">Dataset ground truth</p>
+                  {isUnmodified && activeExample ? (
+                    <div className="mt-1.5 space-y-1">
+                      <p className="font-mono text-[14px] text-ink">
+                        {activeExample.label} · {activeExample.label_name}
+                      </p>
+                      <p
+                        className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${
+                          matchesTruth ? 'text-ok' : 'text-err'
+                        }`}
+                      >
+                        {matchesTruth ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Matches label
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Misclassified at threshold {formatThreshold(threshold)}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[12px] text-ink-muted leading-relaxed">
+                      Values edited — ground-truth label applies only to unmodified dataset rows.
                     </p>
-                    <p
-                      className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${
-                        matchesTruth ? 'text-ok' : 'text-err'
-                      }`}
-                    >
-                      {matchesTruth ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Matches label
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                          Misclassified (real holdout error)
-                        </>
-                      )}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="mt-1.5 text-[12px] text-ink-muted leading-relaxed">
-                    Values edited — ground-truth label applies only to unmodified dataset rows.
-                  </p>
-                )}
+                  )}
+                </div>
               </div>
+              {Array.isArray(prediction.warnings) && prediction.warnings.length > 0 && (
+                <div className="border-t border-border px-4 py-2 text-[11px] text-ink-dim leading-relaxed">
+                  {prediction.warnings[0]} {prediction.warnings[1]}
+                </div>
+              )}
             </div>
           )}
 

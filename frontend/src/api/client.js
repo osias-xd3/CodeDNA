@@ -42,10 +42,15 @@ export function checkHealth(signal) {
   return request('/api/health', { method: 'GET', signal });
 }
 
-export function analyzeCode({ code, filename = null }) {
+export function analyzeCode({
+  code,
+  filename = null,
+  model_id = 'decision_tree',
+  threshold = 0.5,
+}) {
   return request('/api/analyze', {
     method: 'POST',
-    body: JSON.stringify({ code, filename }),
+    body: JSON.stringify({ code, filename, model_id, threshold }),
   });
 }
 
@@ -60,14 +65,21 @@ export function fetchEvaluation(signal) {
   return request('/api/evaluation', { method: 'GET', signal });
 }
 
+export function fetchModels(signal) {
+  return request('/api/evaluation/models', { method: 'GET', signal });
+}
+
 export function fetchHoldoutExamples(signal) {
   return request('/api/evaluation/examples', { method: 'GET', signal });
 }
 
-export function predictOfflineMetrics(features) {
+export function predictOfflineMetrics(
+  features,
+  { model_id = 'decision_tree', threshold = 0.5 } = {}
+) {
   return request('/api/evaluation/predict', {
     method: 'POST',
-    body: JSON.stringify({ features }),
+    body: JSON.stringify({ features, model_id, threshold }),
   });
 }
 
