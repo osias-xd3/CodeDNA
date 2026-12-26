@@ -96,16 +96,26 @@ Open **`http://127.0.0.1:5173`** in your browser. Interactive API docs live at *
 
 **Linux / macOS:**
 ```bash
-.venv-phase4/bin/python -m pytest backend/tests ml/tests -v
-.venv-phase4/bin/python -m ruff check backend
+.venv-phase4/bin/python -m pytest backend/tests ml/tests -q
+.venv-phase4/bin/python -m ruff check backend ml/eda.py ml/train.py ml/advanced_eval.py ml/export_holdout_examples.py ml/tests
 npm --prefix frontend run build
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.\.venv-phase4\Scripts\python -m pytest backend/tests ml/tests -v
-.\.venv-phase4\Scripts\python -m ruff check backend
+.\.venv-phase4\Scripts\python -m pytest backend/tests ml/tests -q
+.\.venv-phase4\Scripts\python -m ruff check backend ml/eda.py ml/train.py ml/advanced_eval.py ml/export_holdout_examples.py ml/tests
 npm --prefix frontend run build
+```
+
+### Optional Artifact Regeneration Commands (Requires Raw CSV)
+
+Saved artifacts under `ml/artifacts/` allow running the app and inference immediately **without** retraining. To reproduce training/EDA/Part C evaluations:
+
+```bash
+.venv-phase4/bin/python -m ml.eda
+.venv-phase4/bin/python -m ml.train
+.venv-phase4/bin/python -m ml.advanced_eval
 ```
 
 ---

@@ -132,4 +132,42 @@ All experiments run identically via `.venv-phase4/bin/python -m ml.train` (with 
 1. **Unverified live feature parity:** Author repositories (`hjamaan/PythonCodeSmellsDatasets`, `hjamaan/IJSEKE-PythonCodeSmellDetection`) contain only raw CSVs and downstream ML notebooks, without the original Radon extraction script or source-row links. Live predictions remain disabled.
 2. **Project leakage risk:** Without project/file IDs in the CSV, related functions from the same library (NumPy, Django, Matplotlib, SciPy) may appear in both training and holdout splits.
 3. **Distribution mismatch:** Published dataset class prevalence (23.38% positive) reflects research sampling rather than typical production codebases.
-4. **Future work:** Build a source-linked, project-tagged dataset with versioned AST/Radon extraction; evaluate with `GroupKFold`; export feature importances and calibration plots; add Playwright E2E browser checks and Vite code-splitting for Recharts.
+4. **Future work:** Build a source-linked, project-tagged dataset with versioned AST/Radon extraction; evaluate with `GroupKFold`; calibrate probabilities (Brier score / reliability diagrams); add Playwright E2E browser checks and Vite code-splitting for Recharts.
+
+---
+
+## 8. Conclusion
+
+CodeDNA delivers a transparent, testable Python code health workbench alongside a reproducible offline Long Method ML study across five algorithms (`logistic_regression`, `decision_tree`, `random_forest`, `knn`, `svm`), multi-model inference and adjustable classification thresholds (Part B), exact Decision Tree decision-path explainability (`100%` fidelity across `163 × 5 = 815` checks), and three separate prediction reliability diagnostics (Part C). All `93` automated tests, Ruff lint checks, and the Vite production build pass. Known academic constraints—specifically the `894`-row published dataset count vs. `1,000` minimum requirement, missing project/file IDs, reused holdout split, unverified live feature-extraction parity, and pending manual browser verification—are explicitly documented rather than concealed.
+
+---
+
+## 9. References
+
+1. Sandouka, R., & Aljamaan, H. (2023). *Python code smells detection using conventional machine learning models*. PeerJ Computer Science, 9:e1370. [doi:10.7717/peerj-cs.1370](https://doi.org/10.7717/peerj-cs.1370)
+2. Sandouka, R., & Aljamaan, H. (2023). *Python Code Smells Datasets* (Version v1) [Data set]. Zenodo. [doi:10.5281/zenodo.7512516](https://zenodo.org/records/7512516) (CC BY 4.0)
+3. Pedregosa, F., et al. (2011). *Scikit-learn: Machine Learning in Python*. Journal of Machine Learning Research, 12, 2825–2830.
+4. Radon (`6.0.1`) & Ruff (`0.17.8`) official documentation for Python static metrics and linting.
+
+---
+
+## 10. AI Acknowledgment
+
+> **[ACTION REQUIRED — REVIEW & PERSONALIZE BEFORE SUBMISSION]**  
+> AI-assisted coding agents were used during development of this repository to help scaffold code, write unit/integration tests, debug issues, and draft documentation. Every reported metric, test result, artifact, and compliance disclosure was verified against actual local execution outputs. Replace or expand this statement to match your course policy and exact team workflow.
+
+---
+
+## 11. Group Member Contributions
+
+> **[ACTION REQUIRED — FILL REAL DETAILS BEFORE SUBMISSION]** *(No names, registration numbers, or percentages have been fabricated.)*
+>
+> | Member Name | Registration Number | Role / Responsibilities | Verified Contribution % |
+> |---|---|---|---:|
+> | `[MEMBER 1 NAME]` | `[REG NO.]` | `[e.g., ML pipeline, EDA, evaluation]` | `[__%]` |
+> | `[MEMBER 2 NAME]` | `[REG NO.]` | `[e.g., Backend API, static analysis, Part B]` | `[__%]` |
+> | `[MEMBER 3 NAME]` | `[REG NO.]` | `[e.g., Frontend UI, Part C integration, docs]` | `[__%]` |
+>
+> **Course / Section:** `[AIC354 — SECTION]`  
+> **Instructor:** `[INSTRUCTOR NAME]`  
+> **Submission Date:** `[YYYY-MM-DD]`
